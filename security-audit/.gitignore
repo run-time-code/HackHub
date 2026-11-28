@@ -7,6 +7,10 @@ logs/
 # Large generated CodeQL database (recreate with codeql)
 evidence/codeql-db/
 
+# sqlmap runtime session state (raw console output stays in evidence/sqlmap.txt)
+evidence/sqlmap/*/session.sqlite
+evidence/sqlmap/*/log
+
 # Python bytecode from audit scripts (never evidence)
 __pycache__/
 *.pyc
