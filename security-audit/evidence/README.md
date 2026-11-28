@@ -35,7 +35,7 @@ Absolute local paths are deliberately not recorded in tracked evidence
 | `trivy-fs.json` | `trivy fs` over the two npm lockfiles | Raw. 0 known vulnerabilities; not an image or full SBOM scan. |
 | `checkov/results_json.json` | `checkov -d . --framework dockerfile,github_actions,secrets` | Raw, historical: 289 passed / 7 failed. The 7 rule IDs (`CKV_GHA_3`, `CKV_GHA_7`, `CKV2_GHA_1`) were fixed in `.github/workflows/*`; re-run output is recorded in `security-audit/TOOLS_MANIFEST.md` notes and the workflow diff. |
 | `wapiti-api.json`, `wapiti-api-highlimit.json`, `wapiti-ep1..4.json`, `wapiti-run.txt` | `wapiti` against parameterised API endpoints | Raw. 0 findings; `wapiti-ep1.json` contains 1 anomaly (unhandled 500) that the old summary dropped — now reported by the summary generator. |
-| `sqlmap.txt`, `sqlmap/` | `sqlmap` against API endpoints | Raw. No injection demonstrated. |
+| `sqlmap.txt`, `sqlmap/127.0.0.1/target.txt` | `sqlmap` against API endpoints | Raw. No injection demonstrated. `sqlmap/` keeps only the target list; the regenerable session DB and empty run log were removed. |
 | `commix.txt` | `commix` against API endpoints | Raw. No command injection demonstrated. |
 | `xsstrike.txt` | `xsstrike -u ... --skip` | Raw. No reflection found. |
 | `ffuf-api.json`, `ffuf-api-clean.json`, `ffuf-throttled.txt` | `ffuf` route discovery | Raw, with a caveat: `ffuf-throttled.txt` is a tail of a generic wordlist and is **not** valid evidence of 429 behaviour. `ffuf-api-clean.json` is the usable route inventory. |
@@ -43,7 +43,7 @@ Absolute local paths are deliberately not recorded in tracked evidence
 | `kiterunner.txt` | `kr scan` | Raw. Partial capture — command line and full result set are incomplete. |
 | `arjun-api.json` | `arjun` parameter discovery | Raw. |
 | `httpx.json` | `httpx` endpoint probing | Raw. |
-| `burp-run.txt`, `burp-headless.txt`, `mitmproxy.txt`, `proxy-flows.txt` | Burp/mitmproxy capture of manual traffic | Raw but incomplete. `proxy-flows.mitm` (an unredacted mitmproxy capture containing credentials) was **deleted** for `SEC-02`; it remains in Git history and requires a history purge. |
+| `burp-run.txt` (0 B), `burp-headless.txt`, `mitmproxy.txt` (0 B), `proxy-flows.txt` | Burp/mitmproxy capture of manual traffic | Raw but incomplete. `proxy-flows.mitm` (an unredacted mitmproxy capture containing credentials) was **deleted** for `SEC-02`; it remains in Git history and requires a history purge. |
 | `testssl.txt` | `testssl.sh` run against the available TLS endpoint | Raw. No TLS endpoint existed for the local app; the remote TLS check is recorded in the report Appendix I. |
 | `mobsf.txt` | MobSF applicability check | Raw. Not applicable: no mobile artifact, no Docker runtime. |
 | `npm-audit.json`, `npm-audit.txt` | `npm audit --workspaces` (833 dependencies) | Raw. 0 vulnerabilities at capture time. |
