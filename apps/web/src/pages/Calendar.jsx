@@ -9,6 +9,7 @@ import {
 import { getEventIdentity, getHackathonId, getHackathon, getTitle } from "../lib/utils/hackathon";
 import ReminderPreferencesForm from "../components/ReminderPreferencesForm";
 import { downloadCalendarIcs } from "../lib/ics";
+import { safeExternalUrl } from "../lib/safeUrl";
 
 const TIME_ZONE = "Asia/Kolkata";
 const VIEWS = ["month", "week", "agenda"];
@@ -417,7 +418,7 @@ export default function Calendar() {
             <p className="mt-1 font-medium text-slate-700">{getTitle(getEventHackathon(selectedEvent))}</p>
             <p className="mt-3 text-sm text-slate-600">{formatIst(eventDateValue(selectedEvent))} · IST</p>
             {selectedEvent.description && <p className="mt-3 text-sm leading-6 text-slate-600">{selectedEvent.description}</p>}
-            {getEventHackathon(selectedEvent).url && <a href={getEventHackathon(selectedEvent).url} target="_blank" rel="noreferrer" className="mt-4 inline-flex rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Open event page</a>}
+            {safeExternalUrl(getEventHackathon(selectedEvent).url) && <a href={safeExternalUrl(getEventHackathon(selectedEvent).url)} target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Open event page</a>}
           </div>
           <form onSubmit={handleCreateReminder} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <h2 className="text-lg font-semibold text-slate-950">Create a reminder</h2>

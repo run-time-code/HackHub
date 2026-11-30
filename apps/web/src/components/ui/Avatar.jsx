@@ -1,4 +1,5 @@
 import clsx from "clsx";
+import { safeImageUrl } from "../../lib/safeUrl";
 
 function initials(name) {
   const parts = String(name || "")
@@ -19,6 +20,7 @@ export default function Avatar({
   label,
   ...props
 }) {
+  const safeSrc = safeImageUrl(src);
   return (
     <span
       className={clsx("avatar", size && `avatar--${size}`, ring && "avatar--ring", className)}
@@ -26,7 +28,7 @@ export default function Avatar({
       aria-hidden={label ? undefined : true}
       {...props}
     >
-      {src ? <img src={src} alt="" loading="lazy" /> : initials(name)}
+      {safeSrc ? <img src={safeSrc} alt="" loading="lazy" /> : initials(name)}
     </span>
   );
 }

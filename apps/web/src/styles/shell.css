@@ -164,42 +164,19 @@
 .theme-toggle {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
   border: 1px solid transparent;
   border-radius: var(--radius-pill);
   background: transparent;
-  padding: 4px;
-}
-
-.theme-toggle__option {
-  display: grid;
-  width: 30px;
-  height: 30px;
-  place-items: center;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--muted);
-  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
-}
-
-.theme-toggle__option:hover {
-  color: var(--ink);
-}
-
-.theme-toggle__option[aria-pressed="true"] {
-  background: var(--surface-2);
-  color: var(--ink);
-}
-
-.theme-toggle__option svg {
-  width: 15px;
-  height: 15px;
+  padding: 0;
+  cursor: pointer;
 }
 
 .theme-toggle--single {
+  display: inline-flex;
   width: 38px;
   height: 38px;
+  align-items: center;
+  justify-content: center;
   place-items: center;
   border-color: transparent;
   border-radius: 50%;
@@ -215,6 +192,10 @@
 .theme-toggle--single svg {
   width: 18px;
   height: 18px;
+}
+
+.theme-toggle--compact {
+  flex: 0 0 auto;
 }
 
 /* --------------------------------------------------------------------------

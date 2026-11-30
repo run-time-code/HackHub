@@ -9,6 +9,7 @@ import { useAuth } from "../../context/auth-context";
 import PasswordInput from "./PasswordInput";
 import AuthErrorBanner from "./AuthErrorBanner";
 import SocialAuthButtons from "./SocialAuthButtons";
+import { isSafeOauthOutcome } from "../../lib/safeUrl";
 
 export default function LoginForm() {
   const navigate = useNavigate();
@@ -36,7 +37,10 @@ export default function LoginForm() {
     const params = new URLSearchParams(location.search);
     const outcome = params.get("oauth");
 
-    if (!outcome) return;
+    if (!isSafeOauthOutcome(outcome)) {
+      navigate(location.pathname, { replace: true });
+      return;
+    }
 
     // Strip the query param so refreshes/bookmarks don't replay it.
     if (outcome === "failed") {
