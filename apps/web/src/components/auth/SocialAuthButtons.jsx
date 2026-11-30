@@ -1,6 +1,18 @@
-const BASE_URL = import.meta.env.VITE_API_BASE_URL ||
+const configuredApiBase = import.meta.env.VITE_API_BASE_URL ||
   import.meta.env.VITE_API_URL ||
   "http://localhost:5000/api";
+
+let BASE_URL = "http://localhost:5000/api";
+try {
+  const apiUrl = new URL(configuredApiBase);
+  const isLocalDevelopment = apiUrl.protocol === "http:"
+    && ["localhost", "127.0.0.1", "[::1]"].includes(apiUrl.hostname);
+  if (isLocalDevelopment || apiUrl.protocol === "https:") {
+    if (!apiUrl.username && !apiUrl.password) BASE_URL = apiUrl.origin + apiUrl.pathname.replace(/\/$/, "");
+  }
+} catch {
+  // Use the loopback API default.
+}
 
 const PROVIDERS = [
   { id: "google", label: "Google", Mark: GoogleMark },

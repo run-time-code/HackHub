@@ -53,7 +53,7 @@ function LegacyAuthRedirect({ panel }) {
 function HomeRoute() {
   const location = useLocation();
   const outcome = new URLSearchParams(location.search).get("oauth");
-  if (outcome) {
+  if (["failed", "google_success", "github_success"].includes(outcome)) {
     return (
       <Navigate
         to={`/auth?panel=login&oauth=${encodeURIComponent(outcome)}`}
