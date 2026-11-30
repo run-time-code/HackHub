@@ -8,6 +8,7 @@ import {
   getSubmissionDeadline,
   getTitle,
 } from "../lib/utils/hackathon";
+import { safeExternalUrl } from "../lib/safeUrl";
 
 const STATUS_OPTIONS = ["saved", "registered", "ongoing", "completed"];
 
@@ -53,7 +54,7 @@ export default function HackathonCard({
           </p>
           <h3 className="entry-title mt-1 text-lg font-semibold leading-snug text-slate-950">
             {hackathon.url ? (
-              <a href={hackathon.url} target="_blank" rel="noreferrer" className="rounded-sm hover:text-emerald-800 focus-visible:outline-amber-700">
+              <a href={safeExternalUrl(hackathon.url) || undefined} target="_blank" rel="noopener noreferrer" className="rounded-sm hover:text-emerald-800 focus-visible:outline-amber-700">
                 {getTitle(hackathon)}
               </a>
             ) : getTitle(hackathon)}

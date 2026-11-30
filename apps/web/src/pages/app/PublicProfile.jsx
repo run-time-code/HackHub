@@ -43,6 +43,7 @@ import {
   publicProfileBadges,
 } from "../../lib/profile";
 import { track } from "../../lib/analytics";
+import { safeExternalUrl } from "../../lib/safeUrl";
 
 const LINK_ICONS = {
   github: Code2,
@@ -216,13 +217,15 @@ export default function PublicProfile() {
               <div className="profile-links" style={{ marginTop: 22 }}>
                 {links.map((link) => {
                   const Icon = LINK_ICONS[link.icon] || Globe;
+                  const safeHref = safeExternalUrl(link.value);
+                  if (!safeHref) return null;
                   return (
                     <a
                       className="profile-link"
-                      href={link.value}
+                      href={safeHref}
                       key={link.key}
                       target="_blank"
-                      rel="noreferrer"
+                      rel="noopener noreferrer"
                     >
                       <Icon aria-hidden="true" /> {link.label}
                       <ArrowUpRight width={11} height={11} aria-hidden="true" />
@@ -243,12 +246,12 @@ export default function PublicProfile() {
                   <div className="history-item" key={`${entry.name}-${index}`}>
                     <span className="history-item__year">{entry.year || "Some year"}</span>
                     <h3 className="history-item__title">{entry.name || "An unnamed build"}</h3>
-                    {entry.projectUrl && (
+                    {safeExternalUrl(entry.projectUrl) && (
                       <a
                         className="history-item__link"
-                        href={entry.projectUrl}
+                        href={safeExternalUrl(entry.projectUrl)}
                         target="_blank"
-                        rel="noreferrer"
+                        rel="noopener noreferrer"
                       >
                         See the work <ArrowUpRight aria-hidden="true" />
                       </a>

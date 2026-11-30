@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { getHackathon, saveHackathon } from "../lib/api/hackathons";
 import { formatDate } from "../lib/utils/hackathon";
 import { useDocumentTitle } from "../lib/hooks/useDocumentTitle";
+import { safeExternalUrl } from "../lib/safeUrl";
 
 function displayedDate(value) {
   if (!value) return "Not announced";
@@ -86,8 +87,8 @@ function HackathonDetailContent({ id }) {
           <button type="button" onClick={handleSave} disabled={isSaving || saved} className="rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-60">
             {isSaving ? "Saving…" : saved ? "Saved to dashboard" : "Save to dashboard"}
           </button>
-          {hackathon.url && (
-            <a href={hackathon.url} target="_blank" rel="noopener noreferrer" className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+          {safeExternalUrl(hackathon.url) && (
+            <a href={safeExternalUrl(hackathon.url)} target="_blank" rel="noopener noreferrer" className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">
               Visit official event page
             </a>
           )}

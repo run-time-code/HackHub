@@ -89,6 +89,7 @@ npm run lint
 npm test
 npm run build
 npm run build:demo
+npx playwright test --config apps/web/playwright.config.js
 ```
 
 Frontend tests cover auth/API request behavior, CSRF handling, request

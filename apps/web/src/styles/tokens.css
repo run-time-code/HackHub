@@ -7,32 +7,32 @@
   color-scheme: light;
 
   /* Surfaces */
-  --canvas: #f3f0e7;
-  --canvas-raised: #f7f4ea;
-  --surface: #fbfaf5;
-  --surface-2: #ece8dc;
-  --surface-3: #e4dfd2;
-  --surface-inverse: #161a15;
+  --canvas: #f4f7fb;
+  --canvas-raised: #f8fafc;
+  --surface: #ffffff;
+  --surface-2: #edf3f8;
+  --surface-3: #dde8f1;
+  --surface-inverse: #101827;
 
   /* Ink */
-  --ink: #161a15;
-  --ink-2: #3d453c;
-  --muted: #5a6157;
-  --faint: #5f665c;
-  --line: #d8d2c3;
-  --line-strong: #bdb6a4;
+  --ink: #101827;
+  --ink-2: #344054;
+  --muted: #667085;
+  --faint: #7a8699;
+  --line: #d8e2ec;
+  --line-strong: #b8c7d6;
 
   /* Accent */
-  --signal: #a33b1d;
-  --signal-hover: #8c2c11;
-  --logo-signal: #e8592e;
-  --signal-ink: #8c2c11;
-  --signal-soft: #f7e3d8;
-  --moss: #2e5b44;
-  --moss-strong: #234736;
-  --moss-soft: #dfe9df;
-  --lime: #d9f27a;
-  --lime-soft: #eef9be;
+  --signal: #2563eb;
+  --signal-hover: #1d4ed8;
+  --logo-signal: #2563eb;
+  --signal-ink: #1e40af;
+  --signal-soft: #dbeafe;
+  --moss: #087a69;
+  --moss-strong: #066356;
+  --moss-soft: #d8f3ec;
+  --lime: #84cc16;
+  --lime-soft: #ecfccb;
   --danger: #b42318;
   --danger-soft: #fbe9e6;
   --info: #2f5d8a;
@@ -118,30 +118,30 @@
 [data-theme="dark"] {
   color-scheme: dark;
 
-  --canvas: #0b0e0b;
-  --canvas-raised: #0f1310;
-  --surface: #121612;
-  --surface-2: #191f18;
-  --surface-3: #20271f;
-  --surface-inverse: #f2efe4;
+  --canvas: #08111f;
+  --canvas-raised: #0d1929;
+  --surface: #111d2e;
+  --surface-2: #17253a;
+  --surface-3: #1d3048;
+  --surface-inverse: #f8fafc;
 
-  --ink: #f2efe4;
-  --ink-2: #d4d2c5;
-  --muted: #9ca596;
-  --faint: #7c8578;
-  --line: #2b3329;
-  --line-strong: #3d473a;
+  --ink: #f8fafc;
+  --ink-2: #d3deea;
+  --muted: #9fb0c3;
+  --faint: #8295aa;
+  --line: #26384d;
+  --line-strong: #3b526b;
 
-  --signal: #ff6b3d;
-  --signal-hover: #ff835d;
-  --logo-signal: #ff6b3d;
-  --signal-ink: #ffb49a;
-  --signal-soft: #2c1912;
-  --moss: #7fb695;
-  --moss-strong: #9bcaae;
-  --moss-soft: #16251c;
-  --lime: #cff56a;
-  --lime-soft: #263013;
+  --signal: #60a5fa;
+  --signal-hover: #93c5fd;
+  --logo-signal: #60a5fa;
+  --signal-ink: #bfdbfe;
+  --signal-soft: #172a43;
+  --moss: #58c5ad;
+  --moss-strong: #79d7c2;
+  --moss-soft: #102e29;
+  --lime: #a3e635;
+  --lime-soft: #26351a;
   --danger: #ff8a80;
   --danger-soft: #2b1513;
   --info: #8cb8e0;

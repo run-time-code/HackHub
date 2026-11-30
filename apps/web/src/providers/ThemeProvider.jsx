@@ -26,8 +26,19 @@ export function ThemeProvider({ children }) {
     root.dataset.theme = theme;
     root.style.colorScheme = theme;
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", theme === "dark" ? "#0b0e0b" : "#f3f0e7");
+    if (meta) meta.setAttribute("content", theme === "dark" ? "#08111f" : "#f4f7fb");
   }, [theme]);
+
+  useEffect(() => {
+    const media = window.matchMedia?.("(prefers-color-scheme: dark)");
+    if (!media) return undefined;
+    const followSystem = () => {
+      if (storedTheme()) return;
+      setThemeState(media.matches ? "dark" : "light");
+    };
+    media.addEventListener?.("change", followSystem);
+    return () => media.removeEventListener?.("change", followSystem);
+  }, []);
 
   const value = useMemo(
     () => ({
