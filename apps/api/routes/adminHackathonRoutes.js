@@ -4,6 +4,7 @@ const express = require("express");
 const {
     toggleHackathonVisibility,
     toggleHackathonFeatured,
+    setHackathonSponsorship,
     editHackathon
 } = require("../controllers/adminHackathonController");
 
@@ -27,6 +28,11 @@ router.patch(
 router.patch(
     "/:hackathon_id/featured",
     toggleHackathonFeatured
+);
+
+router.patch(
+    "/:hackathon_id/sponsorship",
+    setHackathonSponsorship
 );
 
 // Edit hackathon details

@@ -4,6 +4,11 @@ Scenarios for the three hot paths agreed with Deva: browsing, searching and
 login. The script is intentionally configuration-driven so the same file
 runs against staging after each release.
 
+The current scenarios do not measure the authenticated recommendation endpoint.
+Sponsored recommendations require a dedicated test account with current
+promotion consent; do not treat ordinary browse/search results as a load test
+of sponsored ranking.
+
 ## Install
 
 ```sh

@@ -12,6 +12,10 @@ const Registration = require("../models/Registration");
 const Hackathon = require("../models/Hackathon");
 const { suspendUserSideEffects } = require("../utils/accountErasure");
 const logger = require("../src/utils/logger");
+const {
+    PROMOTION_CONSENT_NOTICE_VERSION,
+    hasCurrentPromotionConsent
+} = require("../src/utils/promotionConsent");
 
 function logUserOperationFailure(operation, error) {
     logger.error(
@@ -113,6 +117,12 @@ function serializeOwnProfile(user) {
         skills: user.skills || [],
         skillProficiency: serializeSkillProficiency(user.skillProficiency),
         preferences: user.preferences || {},
+        promotionConsent: {
+            enabled: hasCurrentPromotionConsent(user.promotionConsent),
+            grantedAt: user.promotionConsent?.grantedAt || null,
+            withdrawnAt: user.promotionConsent?.withdrawnAt || null,
+            noticeVersion: user.promotionConsent?.noticeVersion || null
+        },
         avatarUrl: user.avatarUrl || "",
         availability: user.availability,
         lookingForTeam: Boolean(user.lookingForTeam),
@@ -166,6 +176,72 @@ const getMyProfile = async (req, res) => {
         return res.status(500).json({
             message: "Server error"
         });
+    }
+};
+
+const getPromotionConsent = async (req, res) => {
+    try {
+        const user = await User.findById(req.user.id).select("promotionConsent");
+        if (!user || user.deletedAt) {
+            return res.status(404).json({ message: "User not found" });
+        }
+
+        const consent = user.promotionConsent || {};
+        return res.status(200).json({
+            consent: {
+                enabled: hasCurrentPromotionConsent(consent),
+                grantedAt: consent.grantedAt || null,
+                withdrawnAt: consent.withdrawnAt || null,
+                noticeVersion: consent.noticeVersion || null
+            }
+        });
+    } catch (error) {
+        logUserOperationFailure("get_promotion_consent", error);
+        return res.status(500).json({ message: "Unable to load promotion preferences" });
+    }
+};
+
+const updatePromotionConsent = async (req, res) => {
+    if (typeof req.body?.enabled !== "boolean") {
+        return res.status(400).json({ message: "enabled must be true or false" });
+    }
+
+    try {
+        const user = await User.findById(req.user.id);
+        if (!user || user.deletedAt) {
+            return res.status(404).json({ message: "User not found" });
+        }
+
+        const current = user.promotionConsent || {};
+        const enabled = req.body.enabled;
+        user.promotionConsent = {
+            enabled,
+            grantedAt: enabled ? new Date() : current.grantedAt || null,
+            withdrawnAt: enabled
+                ? null
+                : current.enabled
+                    ? new Date()
+                    : current.withdrawnAt || null,
+            noticeVersion: enabled
+                ? PROMOTION_CONSENT_NOTICE_VERSION
+                : current.noticeVersion || null
+        };
+        await user.save();
+
+        return res.status(200).json({
+            message: enabled
+                ? "Personalized sponsored recommendations enabled"
+                : "Personalized sponsored recommendations disabled",
+            consent: {
+                enabled: Boolean(user.promotionConsent.enabled),
+                grantedAt: user.promotionConsent.grantedAt,
+                withdrawnAt: user.promotionConsent.withdrawnAt,
+                noticeVersion: user.promotionConsent.noticeVersion
+            }
+        });
+    } catch (error) {
+        logUserOperationFailure("update_promotion_consent", error);
+        return res.status(500).json({ message: "Unable to save promotion preferences" });
     }
 };
 
@@ -783,6 +859,12 @@ const exportMyData = async (req, res) => {
                 skills: user.skills,
                 skillProficiency: serializeSkillProficiency(user.skillProficiency),
                 preferences: user.preferences,
+                promotionConsent: {
+                    enabled: Boolean(user.promotionConsent?.enabled),
+                    grantedAt: user.promotionConsent?.grantedAt || null,
+                    withdrawnAt: user.promotionConsent?.withdrawnAt || null,
+                    noticeVersion: user.promotionConsent?.noticeVersion || null
+                },
                 avatarUrl: user.avatarUrl,
                 availability: user.availability,
                 lookingForTeam: user.lookingForTeam,
@@ -810,6 +892,8 @@ const exportMyData = async (req, res) => {
 
 module.exports = {
     getMyProfile,
+    getPromotionConsent,
+    updatePromotionConsent,
     saveOnboarding,
     updateMyProfile,
     getPublicProfile,
