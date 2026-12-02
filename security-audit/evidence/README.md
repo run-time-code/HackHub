@@ -26,6 +26,17 @@ This directory holds the audit's raw artifacts. Read it with three rules:
 Absolute local paths are deliberately not recorded in tracked evidence
 (`PRIV-01`).
 
+## Application changes after this evidence capture (added 2026-12-02)
+
+This evidence was captured on 21–22 November 2026 and does not cover the later
+recommendation, sponsored-consent, or typed-profile-preference implementation.
+The current system design is in
+[`../../docs/ARCHITECTURE.md`](../../docs/ARCHITECTURE.md), and the India
+commercial-use review is in
+[`../../docs/privacy-commercial-use-india.md`](../../docs/privacy-commercial-use-india.md).
+Those documents are not security-test evidence. Re-run the applicable security
+checks against the current code before relying on this audit for those features.
+
 ## Raw artifacts
 
 | Raw artifact | Producer / command | Status |

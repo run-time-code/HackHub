@@ -2,6 +2,9 @@
 
 const Hackathon = require('../../models/Hackathon');
 const User = require('../../models/User');
+const {
+  hasCurrentPromotionConsent,
+} = require('../utils/promotionConsent');
 const { availableDeadlineFilter, serialize } = require('./hackathonsService');
 
 const CANDIDATE_LIMIT = 500;
@@ -145,7 +148,7 @@ function scoreHackathon(hackathon, profile, now = new Date()) {
 async function getRecommendations(userId, query = {}, now = new Date()) {
   const limit = Math.min(Math.max(Number(query.limit) || DEFAULT_RECOMMENDATION_LIMIT, 1), 50);
   const user = await User.findById(userId)
-    .select('skills preferences')
+    .select('skills preferences promotionConsent')
     .lean();
   if (!user) {
     const error = new Error('User not found');
@@ -159,11 +162,29 @@ async function getRecommendations(userId, query = {}, now = new Date()) {
     is_active: { $ne: false },
     ...availableDeadlineFilter(now),
   };
-  const candidates = await Hackathon.find(filter)
-    .sort({ updatedAt: -1 })
-    .limit(CANDIDATE_LIMIT)
-    .lean();
+  const promotionConsent = user.promotionConsent || {};
+  const canPersonalizePromotions = hasCurrentPromotionConsent(promotionConsent);
+  const [candidates, sponsoredCandidates] = await Promise.all([
+    Hackathon.find({ ...filter, isSponsored: { $ne: true } })
+      .sort({ updatedAt: -1 })
+      .limit(CANDIDATE_LIMIT)
+      .lean(),
+    canPersonalizePromotions
+      ? Hackathon.find({
+        ...filter,
+        isSponsored: true,
+        sponsorName: { $type: 'string', $ne: '' },
+      })
+        .sort({ updatedAt: -1 })
+        .limit(CANDIDATE_LIMIT)
+        .lean()
+      : Promise.resolve([]),
+  ]);
   const eligible = candidates.filter((hackathon) => {
+    const dates = getDates(hackathon);
+    return !dates.length || dates.some((value) => new Date(value) >= now);
+  });
+  const eligibleSponsored = sponsoredCandidates.filter((hackathon) => {
     const dates = getDates(hackathon);
     return !dates.length || dates.some((value) => new Date(value) >= now);
   });
@@ -177,7 +198,22 @@ async function getRecommendations(userId, query = {}, now = new Date()) {
       String(left.title).localeCompare(String(right.title))
     )
     .slice(0, limit);
-  return { items, total: eligible.length, candidateCount: candidates.length };
+  const sponsoredItems = eligibleSponsored
+    .map((hackathon) => ({
+      ...serialize(hackathon),
+      ...scoreHackathon(hackathon, user, now),
+    }))
+    .sort((left, right) =>
+      right.worthScore - left.worthScore ||
+      String(left.title).localeCompare(String(right.title))
+    )
+    .slice(0, Math.min(limit, 3));
+  return {
+    items,
+    total: eligible.length,
+    candidateCount: candidates.length,
+    sponsoredItems,
+  };
 }
 
 module.exports = { getRecommendations, scoreHackathon };

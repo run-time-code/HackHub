@@ -18,20 +18,24 @@ hackathons from different platforms in one place.
 - **Authentication** — register/login/logout, access-token rotation via
   `/auth/refresh`, CSRF bootstrap, email verification, password reset,
   Google/GitHub OAuth, session restore (`/auth/me`, `/users/me`).
-- **Profiles & onboarding** — skills/interests, discoverability, password
-  change, session revocation, data export, soft-delete with a purge job.
+- **Profiles & onboarding** — typed skills/interests and recommendation
+  preferences, discoverability, password change, session revocation, data
+  export, soft-delete with a purge job.
 - **Saved hackathons & dashboard** — save/unsave/register/notes by slug plus a
   dashboard summary.
 - **Catalogue discovery** — search and filter by skills, domain, mode,
   location, status, prize, and deadline, with pagination and facet counts;
   authenticated recommendations include an explainable heuristic `worthScore`.
+  Personalized sponsored recommendations are returned separately only after
+  explicit user consent; matching uses skills, interests and preferred format
+  inside HackHub, and profile details are not sent to sponsors.
 - **Calendar & reminders** — calendar events from visible catalogue deadlines,
   persisted user preferences, idempotent reminders, and scheduled email or
   in-app delivery.
 - **Teams** — create/join/leave, leadership transfer, join requests and
   invitations, teammate discovery.
 - **Notifications** — in-app inbox with an SSE stream and best-effort email.
-- **Admin** — hackathon visibility/featured edits, user bans, reports.
+- **Admin** — hackathon visibility/featured/sponsorship edits, user bans, reports.
 
 Planned: automated multi-source scrapers and product validation of the
 recommendation score. The data importer is a separate operator-run job. See
@@ -109,8 +113,24 @@ auth/profile routers use a plain `{ message, data }` shape.
 ### Admin (`/api/admin/*`, admin role + CSRF)
 
 `PATCH /hackathons/:hackathon_id/visibility`, `PATCH /hackathons/:hackathon_id/featured`,
+`PATCH /hackathons/:hackathon_id/sponsorship` (`{ isSponsored, sponsorName }`),
 `PATCH /hackathons/:hackathon_id`, `PATCH /users/:userId/ban`, `PATCH /users/:userId/unban`,
 `GET /reports`.
+
+The sponsorship endpoint requires the existing authenticated `admin` role and
+CSRF protection. Sponsored placements must have a visible sponsor name.
+
+### User attributes and roles
+
+Profiles keep recommendation inputs in `preferences`: `interests` accepts up
+to 10 non-empty strings (80 characters each), and `preferredMode` accepts
+`online`, `offline`, or `hybrid`. Existing profile skills and skill-proficiency
+attributes remain available to the organic and sponsored ranking flows.
+
+The current account roles are `student` and `admin`. New registrations use the
+`student` default; profile updates cannot change `role`, and there is no
+self-service role-management endpoint. Admin routes require the authenticated
+`admin` role. No additional roles are defined.
 
 ### Config
 
@@ -247,6 +267,24 @@ Login required. Finds users by `skills` (comma-separated, best match first),
 Privacy: only users who opted in (`discoverable`) are ever listed, and the
 card exposes `id`, `name`, `skills`, `availability`, `lookingForTeam` and
 `matchCount` only — no email, password or tokens.
+
+### Sponsored recommendations and consent
+
+- `GET /users/me/promotion-consent` returns the signed-in user's saved choice.
+- `PUT /users/me/promotion-consent` accepts `{ "enabled": true|false }` and
+  requires authentication plus CSRF protection. Consent is off by default and
+  can be withdrawn at any time.
+- `GET /hackathons/recommendations` keeps organic recommendations in `items`;
+  it returns up to three `sponsoredItems` only while the user has current,
+  explicit consent.
+- Sponsored matching uses only skills, interests and preferred event format
+  within HackHub. No profile details are sent to sponsors; passwords, contact
+  details, messages and account activity are excluded. The UI labels sponsored
+  results and names the sponsor.
+
+This is a technical privacy control, not a legal-compliance certification.
+Review the notice and commercial arrangement for the regions where HackHub is
+operated before enabling sponsored placements in production.
 
 ### Frontend integration
 

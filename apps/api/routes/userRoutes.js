@@ -2,6 +2,8 @@ const express = require("express");
 const upload = require("../middleware/uploadMiddleware");
 const {
     getMyProfile,
+    getPromotionConsent,
+    updatePromotionConsent,
     saveOnboarding,
     updateMyProfile,
     getPublicProfile,
@@ -29,6 +31,13 @@ const {
 } = require("../middleware/csrfMiddleware");
 
 router.get("/me", requireAuth, getMyProfile);
+router.get("/me/promotion-consent", requireAuth, getPromotionConsent);
+router.put(
+    "/me/promotion-consent",
+    requireAuth,
+    doubleCsrfProtection,
+    updatePromotionConsent
+);
 router.put("/me/onboarding", requireAuth, doubleCsrfProtection, saveOnboarding);
 router.put(
     "/me",

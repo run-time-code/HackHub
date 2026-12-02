@@ -3,12 +3,12 @@
 ## Overview
 
 HackHub is a **Turborepo + npm workspaces monorepo**: a React 19 "field guide"
-web app backed by an Express API and MongoDB. A Python importer feeds the
-hackathon catalogue; scheduled scrapers are still planned.
+web app backed by an Express API and MongoDB. Scheduled multi-source scrapers
+and an operator-run Python importer feed the hackathon catalogue.
 
 ```
  [tools/data-importer] ──┐
- [scrapers (planned)] ───┴──> [Express API — apps/api] <──> [MongoDB Atlas]
+ [scrapers (daily cron / CLI)] ─┴──> [Express API — apps/api] <──> [MongoDB Atlas]
                                      ▲
                                      │  HTTPS, cookies + CSRF, credentialed CORS
                             [React web app — apps/web]
@@ -60,7 +60,9 @@ hackathon catalogue; scheduled scrapers are still planned.
     WA3 settings page to the legacy controller.
 - **Security**: helmet, credentialed CORS restricted to `FRONTEND_URL`/`CORS_ORIGIN`,
   request sanitization, rate limits (login, register, OAuth start, resets,
-  team writes, join requests), audit logging, trust proxy for Render.
+  team writes, join requests), audit logging, trust proxy for Render. The
+  current user-role enum is `student`/`admin`; admin routes are role-guarded,
+  and profile updates cannot change a user's role.
 - **Background work**: nightly cron purges soft-deleted accounts past the
   retention window. Notifications fan out over an in-process event bus (SSE) —
   a multi-instance deployment would need a shared bus (Redis is intentionally
@@ -71,6 +73,12 @@ hackathon catalogue; scheduled scrapers are still planned.
 - **Catalogue**: search, filtering, facets, and pagination run in the API.
   Public list responses use a bounded, process-local 60-second cache that is
   invalidated by admin edits; cache entries expire naturally after imports.
+- **Sponsored recommendations**: user consent is stored server-side and defaults
+  off. With current consent, the ranking service returns clearly labeled
+  sponsored hackathons separately from organic recommendations, using only
+  skills, interests and preferred event format inside HackHub. The admin-only
+  sponsorship endpoint requires a sponsor name; profile data is not sent to
+  sponsors. This control does not itself certify legal compliance.
 - **Observability**: `requestId` on every response plus Pino JSON request logs,
   `GET /metrics` (Prometheus, bearer `METRICS_TOKEN`), Sentry (optional),
   `/health` + `/api/health`.
@@ -88,12 +96,27 @@ hackathon catalogue; scheduled scrapers are still planned.
    `${FRONTEND_URL}/?oauth=...` which the SPA exchanges for a session.
 5. API clients may still use `Authorization: Bearer <accessToken>`.
 
+## User attributes and RBAC
+
+Newly registered users receive the `student` role by the Mongoose model
+default. `User.role` only permits `student` or `admin`; the profile API does
+not accept role changes, and there is no self-service role-management route.
+Admin endpoints use the existing `requireRole("admin")` guard. The current
+system does not define organizer or other account roles.
+
+Recommendation preferences are stored as a typed `User.preferences`
+subdocument: `interests` is an optional list of at most 10 non-empty strings
+(80 characters each), and `preferredMode` is one of `online`, `offline`, or
+`hybrid`. Recommendation matching uses skills, interests and preferred mode;
+sponsored matching additionally requires current explicit consent and remains
+separate from organic ranking.
+
 ## Data model (Mongoose)
 
 | Model | Key fields |
 |---|---|
-| `User` | name, email, password (hashed, `select: false`), googleId/githubId (sparse unique), role, banned + lockout fields, bio/college/location, skills, preferences, avatarUrl, availability, lookingForTeam, discoverable, emailVerified + verification/reset token hashes, deletedAt (soft delete), `tokenVersion` |
-| `Hackathon` | stable `hackathon_id`/`slug`, title/description, organizer/source metadata, skills/domains, mode/location, prize/status, registration/submission/event dates, active/hidden/featured flags |
+| `User` | name, email, password (hashed, `select: false`), googleId/githubId (sparse unique), role, banned + lockout fields, bio/college/location, skills, preferences, server-side sponsored-recommendation consent (off by default), avatarUrl, availability, lookingForTeam, discoverable, emailVerified + verification/reset token hashes, deletedAt (soft delete), `tokenVersion` |
+| `Hackathon` | stable `hackathon_id`/`slug`, title/description, organizer/source metadata, skills/domains, mode/location, prize/status, registration/submission/event dates, active/hidden/featured flags, sponsored flag and sponsor name |
 | `SavedHackathon` | user, hackathon slug, tracking status, private notes, timestamps |
 | `Registration` | user, hackathon slug, registered, notes |
 | `Reminder` | user, hackathon ObjectId, event type, event date, daysBefore, channel `email/in_app`, remindAt, delivery lock/status, timestamps; unique per user/hackathon/event/lead-time/channel |
@@ -124,13 +147,10 @@ both (`id` and `slug`) so clients never guess.
 
 ## Planned / known gaps
 
-- Automated multi-source hackathon scrapers.
 - Validating and refining the heuristic recommendation/Worth Score model
   ([WORTH_SCORE.md](WORTH_SCORE.md)).
 - Optional ICS calendar export.
 - Live staging/production provisioning and verification with provider secrets.
-- Automated multi-source scrapers and the Worth Score service
-  ([WORTH_SCORE.md](WORTH_SCORE.md)).
 - The importer is still an operator-run job; schedule it only after confirming
   the provider response represents a complete snapshot. It deliberately does
   not mark records inactive when absent from an import.

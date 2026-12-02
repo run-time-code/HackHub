@@ -1,6 +1,9 @@
 
 const Hackathon = require("../models/Hackathon");
-const { invalidateHackathonCache } = require("../src/services/hackathonsService");
+const {
+    invalidateHackathonCache,
+    serialize
+} = require("../src/services/hackathonsService");
 
 // Hide or unhide a hackathon
 const toggleHackathonVisibility = async (req, res) => {
@@ -76,6 +79,61 @@ const toggleHackathonFeatured = async (req, res) => {
     } catch (error) {
         console.error("Toggle hackathon featured error:", error);
 
+        return res.status(500).json({
+            message: "Server error"
+        });
+    }
+};
+
+const setHackathonSponsorship = async (req, res) => {
+    const { hackathon_id } = req.params;
+    const { isSponsored, sponsorName } = req.body || {};
+
+    if (typeof isSponsored !== "boolean") {
+        return res.status(400).json({
+            message: "isSponsored must be true or false"
+        });
+    }
+
+    const normalizedSponsorName = typeof sponsorName === "string"
+        ? sponsorName.trim()
+        : "";
+    if (
+        isSponsored &&
+        (!normalizedSponsorName || normalizedSponsorName.length > 120)
+    ) {
+        return res.status(400).json({
+            message: "A sponsorName between 1 and 120 characters is required"
+        });
+    }
+
+    try {
+        const hackathon = await Hackathon.findOneAndUpdate(
+            { hackathon_id },
+            {
+                $set: {
+                    isSponsored,
+                    sponsorName: isSponsored ? normalizedSponsorName : ""
+                }
+            },
+            { returnDocument: "after", runValidators: true }
+        );
+
+        if (!hackathon) {
+            return res.status(404).json({
+                message: "Hackathon not found"
+            });
+        }
+
+        invalidateHackathonCache();
+        return res.status(200).json({
+            message: isSponsored
+                ? "Sponsored placement enabled"
+                : "Sponsored placement disabled",
+            data: serialize(hackathon)
+        });
+    } catch (error) {
+        console.error("Set hackathon sponsorship error:", error);
         return res.status(500).json({
             message: "Server error"
         });
@@ -168,5 +226,6 @@ const editHackathon = async (req, res) => {
 module.exports = {
     toggleHackathonVisibility,
     toggleHackathonFeatured,
+    setHackathonSponsorship,
     editHackathon
 };

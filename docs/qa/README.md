@@ -2,11 +2,25 @@
 
 **Release decision:** NOT APPROVED  
 **Latest release snapshot:** 2026-10-31  
-**Last documentation revision:** 2026-11-01
+**Last documentation revision:** 2026-12-02
 
 This directory is organised by QA purpose, not by delivery week. Current test
 guidance is separated from date-stamped release evidence, and historical
 week-based records are retained in `archive/` only for traceability.
+
+## Recent local feature verification (not release approval)
+
+The recommendation, consent, profile-preference, and role-protection changes
+were checked locally on 2026-12-02:
+
+| Check | Result |
+|---|---|
+| `node --test --test-concurrency=1` from `apps/api` | **PASS — 173/173 tests** |
+| `npm run lint --workspace @hackhub/api` | **PASS** |
+| `git diff --check` | **PASS** |
+
+These results cover the local code changes only. They do not replace the
+release gates below or establish legal compliance.
 
 ## Start here
 

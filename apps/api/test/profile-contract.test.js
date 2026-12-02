@@ -117,6 +117,7 @@ describe('profile contract', () => {
       'name',
       'pastHackathons',
       'preferences',
+      'promotionConsent',
       'role',
       'skillProficiency',
       'skills',
@@ -130,6 +131,51 @@ describe('profile contract', () => {
     assert.equal(body.user.year, '');
     assert.equal(body.user.password, undefined);
     assert.equal(body.user.refreshTokenHash, undefined);
+    assert.equal(body.user.role, 'student');
+    assert.deepEqual(body.user.promotionConsent, {
+      enabled: false,
+      grantedAt: null,
+      withdrawnAt: null,
+      noticeVersion: null,
+    });
+  });
+
+  it('enforces typed recommendation preferences on the user model', async () => {
+    const invalidPreferences = [
+      { preferredMode: 'onsite' },
+      { interests: Array.from({ length: 11 }, (_, index) => `interest-${index}`) },
+      { interests: ['unsafe\u0001interest'] },
+    ];
+
+    for (const preferences of invalidPreferences) {
+      const candidate = new User({
+        name: 'Invalid Preferences',
+        email: 'invalid-preferences@test.com',
+        preferences,
+      });
+      await assert.rejects(candidate.validate(), mongoose.Error.ValidationError);
+    }
+  });
+
+  it('records and withdraws explicit consent for sponsored recommendations', async () => {
+    const invalid = await put('/users/me/promotion-consent', { enabled: 'true' });
+    assert.equal(invalid.res.status, 400);
+
+    const enabled = await put('/users/me/promotion-consent', { enabled: true });
+    assert.equal(enabled.res.status, 200);
+    assert.equal(enabled.body.consent.enabled, true);
+    assert.ok(enabled.body.consent.grantedAt);
+    assert.equal(enabled.body.consent.noticeVersion, 'v1');
+
+    const withdrawn = await put('/users/me/promotion-consent', { enabled: false });
+    assert.equal(withdrawn.res.status, 200);
+    assert.equal(withdrawn.body.consent.enabled, false);
+    assert.ok(withdrawn.body.consent.withdrawnAt);
+    assert.ok(withdrawn.body.consent.grantedAt);
+
+    const persisted = await get('/users/me');
+    assert.equal(persisted.body.user.promotionConsent.enabled, false);
+    assert.ok(persisted.body.user.promotionConsent.withdrawnAt);
   });
 
   it('PUT /users/me persists every profile field and returns the full shape', async () => {
@@ -232,6 +278,26 @@ describe('profile contract', () => {
       skillProficiency: { React: 'wizard' },
     });
     assert.equal(badLevel.res.status, 400);
+
+    const invalidMode = await put('/users/me', {
+      preferences: { preferredMode: 'onsite' },
+    });
+    assert.equal(invalidMode.res.status, 400);
+
+    for (const interests of [
+      [''],
+      Array.from({ length: 11 }, (_, index) => `interest-${index}`),
+      ['unsafe\u0001interest'],
+    ]) {
+      const invalidInterest = await put('/users/me', {
+        preferences: { interests },
+      });
+      assert.equal(invalidInterest.res.status, 400);
+    }
+
+    const selfPromotion = await put('/users/me', { role: 'admin' });
+    assert.equal(selfPromotion.res.status, 400);
+    assert.equal((await User.findById(user._id)).role, 'student');
 
     const empty = await put('/users/me', {});
     assert.equal(empty.res.status, 400);
