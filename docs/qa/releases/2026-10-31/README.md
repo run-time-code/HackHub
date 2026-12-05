@@ -24,6 +24,15 @@ the local logger-import correction and the auth access-token fix. The
 the post-snapshot auth regression result. The complete gate set must be re-run
 against the exact release commit before promotion.
 
+## Later feature context (added 2026-12-02)
+
+After this snapshot, HackHub added consent-gated sponsored recommendations,
+typed recommendation preferences, and documentation of the existing
+`student`/`admin` role protections. These changes are not covered by the
+2026-10-31 evidence and do not change this snapshot's `NOT APPROVED` status.
+See the [current architecture](../../../ARCHITECTURE.md), [API contract](../../../API_SPEC.md),
+[current QA index](../../README.md), and [India commercial-use review](../../../privacy-commercial-use-india.md).
+
 ## Evidence
 
 Raw logs are in [`evidence/`](evidence/). Do not edit evidence files in place;

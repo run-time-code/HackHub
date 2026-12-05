@@ -47,6 +47,7 @@ export async function getHackathonRecommendations({ limit = 12 } = {}) {
   const data = await apiRequest(`/hackathons/recommendations?limit=${encodeURIComponent(limit)}`);
   return {
     items: collectionFrom(data, ["items", "results", "hackathons"]),
+    sponsoredItems: Array.isArray(data?.sponsoredItems) ? data.sponsoredItems : [],
     total: Number(data?.total) || 0,
     pagination: data?.pagination || {
       page: data?.page,

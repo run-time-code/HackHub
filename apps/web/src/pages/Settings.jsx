@@ -1,7 +1,13 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import ReminderPreferencesForm from "../components/ReminderPreferencesForm";
-import { changePassword, deleteAccount, exportAccountData } from "../lib/api/account";
+import {
+  changePassword,
+  deleteAccount,
+  exportAccountData,
+  getPromotionConsent,
+  updatePromotionConsent,
+} from "../lib/api/account";
 import { useAuth } from "../context/auth-context";
 
 export default function Settings() {
@@ -15,6 +21,60 @@ export default function Settings() {
   const [isExporting, setIsExporting] = useState(false);
   const [deleteMessage, setDeleteMessage] = useState("");
   const [isDeleting, setIsDeleting] = useState(false);
+  const [promotionConsent, setPromotionConsent] = useState(false);
+  const [promotionConsentDraft, setPromotionConsentDraft] = useState(false);
+  const [isLoadingPromotionConsent, setIsLoadingPromotionConsent] = useState(true);
+  const [isSavingPromotionConsent, setIsSavingPromotionConsent] = useState(false);
+  const [promotionConsentError, setPromotionConsentError] = useState("");
+  const [promotionConsentMessage, setPromotionConsentMessage] = useState("");
+
+  useEffect(() => {
+    let isCurrent = true;
+    getPromotionConsent()
+      .then((result) => {
+        if (!result?.consent || typeof result.consent.enabled !== "boolean") {
+          throw new Error("The API returned an unexpected consent response.");
+        }
+        if (isCurrent) {
+          setPromotionConsent(result.consent.enabled);
+          setPromotionConsentDraft(result.consent.enabled);
+          setPromotionConsentError("");
+        }
+      })
+      .catch((error) => {
+        if (isCurrent) {
+          setPromotionConsentError(error.message || "Could not load this preference.");
+        }
+      })
+      .finally(() => {
+        if (isCurrent) setIsLoadingPromotionConsent(false);
+      });
+    return () => { isCurrent = false; };
+  }, []);
+
+  async function handlePromotionConsentSave(event) {
+    event.preventDefault();
+    setPromotionConsentError("");
+    setPromotionConsentMessage("");
+    setIsSavingPromotionConsent(true);
+    try {
+      const result = await updatePromotionConsent(promotionConsentDraft);
+      if (!result?.consent || typeof result.consent.enabled !== "boolean") {
+        throw new Error("The API returned an unexpected consent response.");
+      }
+      setPromotionConsent(result.consent.enabled);
+      setPromotionConsentDraft(result.consent.enabled);
+      setPromotionConsentMessage(
+        result.consent.enabled
+          ? "Personalized sponsored recommendations are on."
+          : "Personalized sponsored recommendations are off."
+      );
+    } catch (error) {
+      setPromotionConsentError(error.message || "Could not save this preference.");
+    } finally {
+      setIsSavingPromotionConsent(false);
+    }
+  }
 
   async function handlePasswordChange(event) {
     event.preventDefault();
@@ -130,6 +190,40 @@ export default function Settings() {
         <button type="button" onClick={handleExport} disabled={isExporting} className="mt-4 rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">{isExporting ? "Preparing export…" : "Export personal data"}</button>
         {exportMessage && <p role="status" className="mt-3 text-sm text-slate-700">{exportMessage}</p>}
       </section>
+
+      <form onSubmit={handlePromotionConsentSave} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <h2 className="text-lg font-semibold text-slate-950">Sponsored recommendations</h2>
+        <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-600">
+          If you opt in, HackHub uses your skills, interests, and preferred event format
+          inside HackHub to rank clearly labeled sponsored hackathons. We do not send
+          these profile details to sponsors. This is optional and you can turn it off
+          at any time.
+        </p>
+        <label className="mt-4 flex items-start gap-3 text-sm text-slate-800">
+          <input
+            type="checkbox"
+            checked={promotionConsentDraft}
+            disabled={isLoadingPromotionConsent || isSavingPromotionConsent}
+            onChange={(event) => {
+              setPromotionConsentDraft(event.target.checked);
+              setPromotionConsentMessage("");
+              setPromotionConsentError("");
+            }}
+            className="mt-1 size-4 accent-emerald-800"
+          />
+          <span>Use my profile details to personalize sponsored recommendations shown inside HackHub.</span>
+        </label>
+        {isLoadingPromotionConsent && <p role="status" className="mt-3 text-sm text-slate-600">Loading your saved choice…</p>}
+        {promotionConsentError && <p role="alert" className="mt-3 text-sm text-rose-700">{promotionConsentError}</p>}
+        {promotionConsentMessage && <p role="status" className="mt-3 text-sm text-emerald-700">{promotionConsentMessage}</p>}
+        <button
+          type="submit"
+          disabled={isLoadingPromotionConsent || isSavingPromotionConsent || promotionConsentDraft === promotionConsent}
+          className="mt-4 rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+        >
+          {isSavingPromotionConsent ? "Saving…" : "Save preference"}
+        </button>
+      </form>
 
       <section className="rounded-2xl border border-rose-200 bg-white p-5 shadow-sm">
         <h2 className="text-lg font-semibold text-rose-900">Delete account</h2>

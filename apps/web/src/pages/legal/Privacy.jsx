@@ -34,8 +34,8 @@ export default function Privacy() {
                 payment details.
               </p>
               <p>
-                We do not buy contact lists, scrape social profiles without permission, or build
-                advertising profiles.
+                We do not buy contact lists or scrape social profiles without permission.
+                We do not sell personal information.
               </p>
             </>
           ),
@@ -91,12 +91,22 @@ export default function Privacy() {
                 are open, to understand whether the field guide is useful. Aggregated numbers do not
                 identify you.
               </p>
-              <p>
-                We do not sell personal information. We do not use your private messages or
-                profile details for advertising. Analytics are optional and remain off until you
-                accept them.
-              </p>
+              <p>Analytics are optional and remain off until you accept them.</p>
             </>
+          ),
+        },
+        {
+          id: "sponsored-recommendations",
+          title: "Sponsored recommendations",
+          content: (
+            <p>
+              Personalized sponsored recommendations are off unless you turn them on in account
+              settings. If you opt in, HackHub uses only your skills, interests, and preferred
+              event format inside HackHub to rank clearly labeled sponsored hackathons. We do not
+              send your profile details to sponsors. Passwords, contact details, private messages,
+              and account activity are not used for this purpose. You can turn this choice off at
+              any time in account settings.
+            </p>
           ),
         },
         {
