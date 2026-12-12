@@ -60,6 +60,39 @@ const proficiencyLevelSchema = z.enum([
     "expert"
 ]);
 
+const preferenceValuesSchema = z.array(
+    z.string()
+        .trim()
+        .min(1)
+        .max(200)
+        .refine(value => !/[\u0000-\u001f\u007f]/.test(value), { // eslint-disable-line no-control-regex
+            message: "Preference contains invalid characters"
+        })
+);
+
+const preferencesSchema = z.object({
+    interests: preferenceValuesSchema.max(10).optional(),
+    domains: preferenceValuesSchema.max(10).optional(),
+    technologies: preferenceValuesSchema.max(10).optional(),
+    ideas: preferenceValuesSchema.max(5).optional(),
+    hackathonIdeas: preferenceValuesSchema.max(5).optional(),
+    preferredMode: z.enum(["online", "offline", "hybrid"]).optional(),
+    recommendationSetupComplete: z.boolean().optional()
+}).passthrough();
+
+const onboardingSchema = z.object({
+    skills: z.array(
+        z.string().trim().min(1).max(50)
+            .refine(value => !/[\u0000-\u001f\u007f]/.test(value)) // eslint-disable-line no-control-regex
+    ).min(1).max(10),
+    interests: preferenceValuesSchema.min(1).max(10),
+    technologies: preferenceValuesSchema.max(10).optional().default([]),
+    ideas: preferenceValuesSchema.max(5).optional().default([]),
+    preferredMode: z.enum(["online", "offline", "hybrid"]),
+    location: z.string().trim().min(2).max(100)
+        .refine(value => !/[\u0000-\u001f\u007f]/.test(value)) // eslint-disable-line no-control-regex
+});
+
 const updateProfileSchema = z.object({
     name: z.string().trim().min(1).max(100).optional(),
     bio: z.string().trim().max(500).optional(),
@@ -76,7 +109,7 @@ const updateProfileSchema = z.object({
     availability: z.enum(["available", "limited", "unavailable"]).optional(),
     lookingForTeam: z.boolean().optional(),
     discoverable: z.boolean().optional(),
-    preferences: z.record(z.string(), z.any()).optional()
+    preferences: preferencesSchema.optional()
 }).strict().refine(
     data => Object.keys(data).length > 0,
     {
@@ -92,5 +125,6 @@ const updateSkillsSchema = z.object({
 
 module.exports = {
     updateProfileSchema,
-    updateSkillsSchema
+    updateSkillsSchema,
+    onboardingSchema
 };

@@ -18,5 +18,21 @@ export default function ProtectedRoute({ children }) {
     return <Navigate to="/auth?panel=login" state={{ from: location }} replace />;
   }
 
+  const preferences = user.preferences || {};
+  const hasSavedInterests = [
+    preferences.interests,
+    preferences.domains,
+    preferences.technologies,
+    preferences.ideas,
+    preferences.hackathonIdeas,
+  ].some((values) => Array.isArray(values) && values.length > 0);
+  const recommendationSetupComplete =
+    preferences.recommendationSetupComplete === true
+    || (preferences.recommendationSetupComplete !== false && hasSavedInterests);
+
+  if (!recommendationSetupComplete && location.pathname !== "/onboarding") {
+    return <Navigate to="/onboarding" state={{ from: location }} replace />;
+  }
+
   return children;
 }

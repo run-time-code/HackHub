@@ -342,6 +342,120 @@ a.dash-stat:hover {
   letter-spacing: 0.06em;
 }
 
+.dash-recommendation-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr));
+  gap: 12px;
+}
+
+.dash-recommendation,
+.dash-recommendation-skeleton {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 9px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  padding: 14px;
+}
+
+.dash-recommendation__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.dash-recommendation__title {
+  min-width: 0;
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--serif);
+  font-size: 1.1rem;
+  font-weight: 400;
+  line-height: 1.15;
+}
+
+.dash-recommendation__title a:hover {
+  color: var(--signal);
+}
+
+.dash-recommendation__match {
+  flex: 0 0 auto;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  padding: 4px 8px;
+  color: var(--ink-2);
+  font-family: var(--mono);
+  font-size: 0.56rem;
+  letter-spacing: 0.02em;
+}
+
+.dash-recommendation__organizer {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.68rem;
+  line-height: 1.5;
+}
+
+.dash-recommendation__description {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 0.75rem;
+  line-height: 1.55;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.dash-recommendation__reasons {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding-left: 16px;
+  color: var(--moss);
+  font-size: 0.68rem;
+  line-height: 1.45;
+}
+
+.dash-recommendation__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 4px;
+}
+
+.dash-recommendation-empty {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-sm);
+  padding: 16px;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.dash-recommendation-empty > svg {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  color: var(--signal);
+}
+
+.dash-recommendation-empty strong {
+  color: var(--ink);
+}
+
+.dash-recommendation-empty p {
+  margin: 4px 0 0;
+}
+
 .dash-crew {
   display: flex;
   flex-direction: column;

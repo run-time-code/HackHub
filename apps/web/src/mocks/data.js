@@ -770,7 +770,12 @@ export function resetDemoState() {
     pastHackathons: user.pastHackathons.map((entry) => ({ ...entry })),
     skills: [...user.skills],
     skillProficiency: { ...user.skillProficiency },
-    preferences: { ...user.preferences, interests: [...user.preferences.interests] },
+    preferences: {
+      ...user.preferences,
+      interests: [...(user.preferences.interests || [])],
+      technologies: [...(user.preferences.technologies || [])],
+      ideas: [...(user.preferences.ideas || [])],
+    },
   }));
   liveTeams = DEMO_TEAMS.map((team) => ({
     ...team,
