@@ -14,7 +14,7 @@
  * @property {Array<{name:string, year:string, projectUrl:string}>} pastHackathons
  * @property {string[]} skills
  * @property {Record<string,"beginner"|"intermediate"|"advanced"|"expert">} skillProficiency
- * @property {{interests?:string[], preferredMode?:string}} preferences
+ * @property {{interests?:string[], technologies?:string[], ideas?:string[], preferredMode?:string, recommendationSetupComplete?:boolean}} preferences
  * @property {string} avatarUrl
  * @property {"available"|"limited"|"unavailable"} availability
  * @property {boolean} lookingForTeam

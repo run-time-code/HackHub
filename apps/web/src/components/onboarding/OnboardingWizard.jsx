@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import {
   AlertCircle,
@@ -14,9 +15,12 @@ import {
 import Brand from "../layout/Brand";
 import ThemeToggle from "../layout/ThemeToggle";
 import Button from "../ui/Button";
-import { Field, Input } from "../ui/Field";
+import { Field, Input, Textarea } from "../ui/Field";
 import { onboardingSchema } from "../../lib/validation/onboardingSchema";
 import { saveOnboarding } from "../../lib/api/profile";
+import { updateMyProfile } from "../../lib/api/users";
+import { queryKeys } from "../../lib/queryClient";
+import { useAuth } from "../../context/auth-context";
 import { useOnboardingProgress } from "../../lib/hooks/useOnboardingProgress";
 import SelectableChips from "./SelectableChips";
 
@@ -43,6 +47,25 @@ const INTEREST_OPTIONS = [
   "Gaming",
   "Sustainability",
   "EdTech",
+  "Healthcare",
+  "Climate Tech",
+  "Agriculture",
+  "Education",
+  "Open Source",
+];
+const TECHNOLOGY_OPTIONS = [
+  "TypeScript",
+  "Python",
+  "React",
+  "Node.js",
+  "FastAPI",
+  "PyTorch",
+  "TensorFlow",
+  "Flutter",
+  "AWS",
+  "Docker",
+  "PostgreSQL",
+  "Figma",
 ];
 const STEPS = ["Skills", "Interests", "Mode", "Location"];
 const STEP_CONTENT = [
@@ -90,6 +113,8 @@ const MODES = [
 
 export default function OnboardingWizard({ userKey }) {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const { user, updateUser } = useAuth();
   const { data, updateField, clearProgress } = useOnboardingProgress(userKey);
   const [step, setStep] = useState(0);
   const [error, setError] = useState(null);
@@ -97,6 +122,8 @@ export default function OnboardingWizard({ userKey }) {
 
   const skills = data.skills || [];
   const interests = data.interests || [];
+  const technologies = data.technologies || [];
+  const ideas = data.ideas || [];
   const preferredMode = data.preferredMode || "";
   const location = data.location || "";
   const content = STEP_CONTENT[step];
@@ -106,9 +133,28 @@ export default function OnboardingWizard({ userKey }) {
   }
 
   function toggleInterest(interest) {
+    if (!interests.includes(interest) && interests.length >= 10) {
+      setError("Choose no more than 10 domains");
+      return;
+    }
+    setError(null);
     updateField(
       "interests",
       interests.includes(interest) ? interests.filter((i) => i !== interest) : [...interests, interest]
+    );
+  }
+
+  function toggleTechnology(technology) {
+    if (!technologies.includes(technology) && technologies.length >= 10) {
+      setError("Choose no more than 10 technologies");
+      return;
+    }
+    setError(null);
+    updateField(
+      "technologies",
+      technologies.includes(technology)
+        ? technologies.filter((entry) => entry !== technology)
+        : [...technologies, technology]
     );
   }
 
@@ -147,14 +193,29 @@ export default function OnboardingWizard({ userKey }) {
     setStep((s) => Math.max(0, s - 1));
   }
 
-  function handleSkip() {
-    // Skip entirely — no validation, just leave the wizard.
-    // Progress already saved in localStorage in case they come back.
-    navigate("/dashboard");
+  async function handleSkip() {
+    setIsSaving(true);
+    setError(null);
+    const preferences = {
+      ...(user?.preferences || {}),
+      recommendationSetupComplete: true,
+    };
+    try {
+      const profile = await updateMyProfile({ preferences });
+      updateUser({ preferences: profile.preferences });
+      queryClient.setQueryData(queryKeys.profile, profile);
+      await queryClient.invalidateQueries({ queryKey: queryKeys.recommendations });
+      clearProgress();
+      navigate("/dashboard");
+    } catch (err) {
+      setError(err.message || "Could not save your choice. Please try again.");
+    } finally {
+      setIsSaving(false);
+    }
   }
 
   async function handleFinish() {
-    const payload = { skills, interests, preferredMode, location };
+    const payload = { skills, interests, technologies, ideas, preferredMode, location };
     const parsed = onboardingSchema.safeParse(payload);
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message || "Please complete all fields");
@@ -165,6 +226,28 @@ export default function OnboardingWizard({ userKey }) {
     setError(null);
     try {
       await saveOnboarding(parsed.data);
+      const preferences = {
+        ...(user?.preferences || {}),
+        interests: parsed.data.interests,
+        technologies: parsed.data.technologies,
+        ideas: parsed.data.ideas,
+        preferredMode: parsed.data.preferredMode,
+        recommendationSetupComplete: true,
+      };
+      updateUser({
+        skills: parsed.data.skills,
+        location: parsed.data.location,
+        preferences,
+      });
+      queryClient.setQueryData(queryKeys.profile, (current) =>
+        current ? {
+          ...current,
+          skills: parsed.data.skills,
+          location: parsed.data.location,
+          preferences,
+        } : current
+      );
+      await queryClient.invalidateQueries({ queryKey: queryKeys.recommendations });
       clearProgress();
       navigate("/dashboard");
     } catch (err) {
@@ -184,7 +267,7 @@ export default function OnboardingWizard({ userKey }) {
               {String(step + 1).padStart(2, "0")} / 04
             </span>
             <ThemeToggle compact />
-            <button type="button" onClick={handleSkip} className="onboarding__skip">
+            <button type="button" onClick={handleSkip} className="onboarding__skip" disabled={isSaving}>
               Skip for now <ArrowUpRight aria-hidden="true" />
             </button>
           </div>
@@ -282,12 +365,44 @@ export default function OnboardingWizard({ userKey }) {
             )}
 
             {step === 1 && (
-              <SelectableChips
-                options={INTEREST_OPTIONS}
-                selected={interests}
-                onToggle={toggleInterest}
-                label="Select your interests and domains"
-              />
+              <div className="stack" style={{ gap: 18 }}>
+                <SelectableChips
+                  options={INTEREST_OPTIONS}
+                  selected={interests}
+                  onToggle={toggleInterest}
+                  label="Select hackathon domains"
+                />
+                <div>
+                  <p className="field__label">Technologies you want to explore</p>
+                  <SelectableChips
+                    options={TECHNOLOGY_OPTIONS}
+                    selected={technologies}
+                    onToggle={toggleTechnology}
+                    label="Select technologies"
+                  />
+                </div>
+                <Field
+                  label="Hackathon ideas or problem statements"
+                  htmlFor="onboarding-ideas"
+                  hint="One idea per line, up to 5. These stay private and help tailor recommendations."
+                >
+                  <Textarea
+                    id="onboarding-ideas"
+                    rows={4}
+                    maxLength={1000}
+                    placeholder={"Accessible transit for everyone\nReducing food waste with better forecasting"}
+                    value={ideas.join("\n")}
+                    onChange={(event) => updateField(
+                      "ideas",
+                      event.target.value
+                        .split("\n")
+                        .map((idea) => idea.trim().slice(0, 200))
+                        .filter(Boolean)
+                        .slice(0, 5)
+                    )}
+                  />
+                </Field>
+              </div>
             )}
 
             {step === 2 && (

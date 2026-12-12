@@ -17,6 +17,7 @@ const { MongoMemoryServer } = require('mongodb-memory-server');
 const config = require('../src/config');
 const createApp = require('../src/app');
 const Hackathon = require('../models/Hackathon');
+const Registration = require('../models/Registration');
 const User = require('../models/User');
 
 describe('hackathons catalogue + membership (QA fixes)', () => {
@@ -342,14 +343,13 @@ describe('hackathons catalogue + membership (QA fixes)', () => {
     assert.equal(body.data.items[0].worthScore, 100);
 
     assert.deepEqual(body.data.items[0].recommendationReasons, [
-      'Matches your interest in ai',
-      'Uses your react skill',
-      'Matches your online format preference',
+      'Matches your interest in AI',
+      'Matches your React skill',
     ]);
 
     assert.match(
       body.data.items[0].scoreBreakdown.methodology,
-      /heuristic/
+      /Weighted overlap/
     );
     assert.ok(
       body.data.items.every((item) => item.id !== String(expiredRecommendation._id))
@@ -360,6 +360,239 @@ describe('hackathons catalogue + membership (QA fixes)', () => {
     );
 
     assert.equal(unauthorized.status, 401);
+
+    const missingUserToken = sign(new mongoose.Types.ObjectId().toHexString());
+    const missingUser = await api(
+      'GET',
+      '/hackathons/recommendations',
+      missingUserToken
+    );
+    assert.equal(missingUser.res.status, 401);
+  });
+
+  it('uses registered-event history and excludes registered, expired, inactive, and duplicate listings', async () => {
+    await Registration.deleteMany({ user: memberId });
+    const member = await User.findById(memberId);
+    member.skills = [];
+    member.preferences = { recommendationSetupComplete: true };
+    await member.save();
+
+    await Hackathon.create([
+      {
+        hackathon_id: 'history-health',
+        title: 'Health for All',
+        domains: ['Healthcare'],
+        skills: ['Python'],
+        registration_deadline: new Date(Date.now() - 24 * 60 * 60 * 1000),
+      },
+      {
+        hackathon_id: 'future-health',
+        title: 'Future Health Build',
+        domains: ['Healthcare'],
+        skills: ['Python'],
+        url: 'https://example.com/future-health',
+        registration_deadline: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+      },
+      {
+        hackathon_id: 'already-joined-health',
+        title: 'Already Joined Health',
+        domains: ['Healthcare'],
+        skills: ['Python'],
+        registration_deadline: new Date(Date.now() + 20 * 24 * 60 * 60 * 1000),
+      },
+      {
+        hackathon_id: 'expired-health',
+        title: 'Expired Health',
+        domains: ['Healthcare'],
+        registration_deadline: new Date(Date.now() - 24 * 60 * 60 * 1000),
+      },
+      {
+        hackathon_id: 'inactive-health',
+        title: 'Inactive Health',
+        domains: ['Healthcare'],
+        is_active: false,
+      },
+      {
+        hackathon_id: 'duplicate-health',
+        title: 'Duplicate Health',
+        domains: ['Healthcare'],
+        skills: ['Python'],
+        url: 'https://example.com/future-health',
+        registration_deadline: new Date(Date.now() + 25 * 24 * 60 * 60 * 1000),
+      },
+    ]);
+    await Registration.create([
+      { user: memberId, hackathon: 'history-health', registered: true, status: 'completed' },
+      { user: memberId, hackathon: 'already-joined-health', registered: true },
+    ]);
+
+    const { res, body } = await api(
+      'GET',
+      '/hackathons/recommendations',
+      memberToken
+    );
+
+    assert.equal(res.status, 200);
+    const futureMatches = body.data.items.filter((item) =>
+      ['future-health', 'duplicate-health'].includes(item.hackathonId)
+    );
+    assert.equal(futureMatches.length, 1);
+    assert.equal(futureMatches[0].matchType, 'personalized');
+    assert.ok(futureMatches[0].recommendationReasons.some((reason) =>
+      reason.includes('you registered for')
+    ));
+  });
+
+  it('combines explicit interests with registration history for personalized ranking', async () => {
+    await Registration.deleteMany({ user: memberId });
+    const member = await User.findById(memberId);
+    member.skills = ['React'];
+    member.preferences = { interests: ['AI'] };
+    await member.save();
+
+    await Hackathon.create({
+      hackathon_id: 'history-ai',
+      title: 'Earlier AI Challenge',
+      domains: ['AI'],
+      skills: ['React'],
+      registration_deadline: new Date(Date.now() - 24 * 60 * 60 * 1000),
+    });
+    await Registration.create({
+      user: memberId,
+      hackathon: 'history-ai',
+      registered: true,
+      status: 'completed',
+    });
+
+    const { res, body } = await api(
+      'GET',
+      '/hackathons/recommendations',
+      memberToken
+    );
+    const match = body.data.items.find((item) => item.hackathonId === 'ai-builder-challenge');
+
+    assert.equal(res.status, 200);
+    assert.ok(match);
+    assert.ok(match.recommendationReasons.some((reason) => reason.includes('interest in AI')));
+    assert.ok(match.recommendationReasons.some((reason) => reason.includes('React skill')));
+    assert.ok(match.recommendationReasons.some((reason) => reason.includes('registered for')));
+  });
+
+  it('uses popularity for users without interests or registration history', async () => {
+    await Registration.deleteMany({ user: memberId });
+    const member = await User.findById(memberId);
+    member.skills = [];
+    member.preferences = {};
+    await member.save();
+
+    const [popular] = await Hackathon.create([{
+      hackathon_id: 'popular-general-pick',
+      title: 'Popular General Pick',
+      registration_deadline: new Date(Date.now() + 40 * 24 * 60 * 60 * 1000),
+    }]);
+    await Registration.create([
+      { user: new mongoose.Types.ObjectId(), hackathon: popular.hackathon_id, registered: true },
+      { user: new mongoose.Types.ObjectId(), hackathon: popular.hackathon_id, registered: true },
+    ]);
+
+    const { res, body } = await api(
+      'GET',
+      '/hackathons/recommendations',
+      memberToken
+    );
+
+    assert.equal(res.status, 200);
+    assert.equal(body.data.items[0].hackathonId, 'popular-general-pick');
+    assert.equal(body.data.items[0].matchType, 'popular');
+    assert.equal(body.data.items[0].worthScore, null);
+    assert.deepEqual(body.data.items[0].recommendationReasons, [
+      'Popular with 2 HackHub builders',
+    ]);
+  });
+
+  it('returns no personalized matches when available listings have no matching signals', async () => {
+    await Registration.deleteMany({ user: memberId });
+    const member = await User.findById(memberId);
+    member.skills = [];
+    member.preferences = { interests: ['Agriculture'], recommendationSetupComplete: true };
+    await member.save();
+
+    const { res, body } = await api(
+      'GET',
+      '/hackathons/recommendations',
+      memberToken
+    );
+
+    assert.equal(res.status, 200);
+    assert.deepEqual(body.data.items, []);
+  });
+
+  it('validates and stores onboarding interests and private ideas on the authenticated user', async () => {
+    const payload = {
+      skills: ['React'],
+      interests: ['Healthcare'],
+      technologies: ['FastAPI'],
+      ideas: ['Accessible clinics'],
+      preferredMode: 'online',
+      location: 'Chennai',
+    };
+    const saved = await api(
+      'PUT',
+      '/users/me/onboarding',
+      memberToken,
+      payload
+    );
+
+    assert.equal(saved.res.status, 200);
+    const member = await User.findById(memberId);
+    assert.deepEqual(member.preferences.interests, ['Healthcare']);
+    assert.deepEqual(member.preferences.technologies, ['FastAPI']);
+    assert.deepEqual(member.preferences.ideas, ['Accessible clinics']);
+    assert.equal(member.preferences.recommendationSetupComplete, true);
+
+    const invalid = await api(
+      'PUT',
+      '/users/me/onboarding',
+      memberToken,
+      { ...payload, ideas: Array(6).fill('Idea') }
+    );
+    assert.equal(invalid.res.status, 400);
+
+    const incomplete = await api(
+      'PUT',
+      '/users/me/onboarding',
+      memberToken,
+      { skills: [], interests: [], location: 'Chennai' }
+    );
+    assert.equal(incomplete.res.status, 400);
+  });
+
+  it('keeps interest updates scoped to the authenticated user', async () => {
+    const member = await User.findById(memberId);
+    member.preferences = { interests: ['Healthcare'] };
+    await member.save();
+
+    const changed = await api(
+      'PUT',
+      '/users/me',
+      outsiderToken,
+      { preferences: { interests: ['Space'], recommendationSetupComplete: true } }
+    );
+    assert.equal(changed.res.status, 200);
+
+    const unchangedMember = await User.findById(memberId);
+    const changedOutsider = await User.findById(changed.body.user.id);
+    assert.deepEqual(unchangedMember.preferences.interests, ['Healthcare']);
+    assert.deepEqual(changedOutsider.preferences.interests, ['Space']);
+    assert.equal(changedOutsider.preferences.recommendationSetupComplete, true);
+
+    const otherUserRoute = await api(
+      'PUT',
+      `/users/${memberId}/interests`,
+      outsiderToken,
+      { interests: ['Space'] }
+    );
+    assert.equal(otherUserRoute.res.status, 404);
   });
 
   it('POST /teams rejects unknown hackathons instead of orphaning teams', async () => {

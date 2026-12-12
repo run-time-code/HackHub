@@ -2,7 +2,11 @@ const mongoose = require("mongoose");
 const bcrypt = require("bcryptjs");
 const User = require("../models/User");
 const skillTaxonomy = require("../utils/skillTaxonomy");
-const { updateProfileSchema, updateSkillsSchema} = require("../validators/userValidator");
+const {
+    updateProfileSchema,
+    updateSkillsSchema,
+    onboardingSchema
+} = require("../validators/userValidator");
 const cloudinary = require("../config/cloudinary");
 const {
     accessCookieOptions,
@@ -18,13 +22,6 @@ function logUserOperationFailure(operation, error) {
         { operation, errorType: error?.name || "Error" },
         "User operation failed"
     );
-}
-
-function hasControlCharacters(value) {
-    return [...value].some((character) => {
-        const code = character.charCodeAt(0);
-        return code <= 31 || code === 127;
-    });
 }
 
 function cloudinaryConfigured() {
@@ -170,32 +167,15 @@ const getMyProfile = async (req, res) => {
 };
 
 const saveOnboarding = async (req, res) => {
-    const { skills, interests, preferredMode, location } = req.body || {};
-    const validModes = ["online", "offline", "hybrid"];
-
-    if (
-        !Array.isArray(skills) || skills.length === 0 || skills.length > 10 ||
-        skills.some(skill =>
-            typeof skill !== "string" ||
-            !skill.trim() ||
-            skill.trim().length > 80 ||
-            hasControlCharacters(skill)
-        ) ||
-        !Array.isArray(interests) || interests.length === 0 || interests.length > 10 ||
-        interests.some(interest =>
-            typeof interest !== "string" ||
-            !interest.trim() ||
-            interest.trim().length > 80 ||
-            hasControlCharacters(interest)
-        ) ||
-        !validModes.includes(preferredMode) ||
-        typeof location !== "string" ||
-        location.trim().length < 2 ||
-        location.trim().length > 100 ||
-        hasControlCharacters(location)
-    ) {
-        return res.status(400).json({ message: "Invalid onboarding data" });
+    const validation = onboardingSchema.safeParse(req.body || {});
+    if (!validation.success) {
+        return res.status(400).json({
+            message: "Invalid onboarding data",
+            errors: validation.error.issues
+        });
     }
+
+    const { skills, interests, technologies, ideas, preferredMode, location } = validation.data;
 
     try {
         const user = await User.findById(req.user.id);
@@ -209,8 +189,12 @@ const saveOnboarding = async (req, res) => {
         user.preferences = {
             ...(user.preferences || {}),
             interests: [...new Set(interests.map(interest => interest.trim()))],
-            preferredMode
+            technologies: [...new Set(technologies.map(technology => technology.trim()))],
+            ideas: [...new Set(ideas.map(idea => idea.trim()))],
+            preferredMode,
+            recommendationSetupComplete: true
         };
+        user.markModified("preferences");
         await user.save();
 
         return res.status(200).json({ message: "Onboarding saved successfully" });
