@@ -1,0 +1,13 @@
+{
+  "reviewed": true,
+  "syntheticData": true,
+  "containsRealPII": false,
+  "containsCredentials": false,
+  "pngMetadataClean": true,
+  "absolutePathsExpected": false,
+  "fixtureEmails": [
+    "alice@audit.local",
+    "bob@audit.local",
+    "admin@audit.local"
+  ]
+}

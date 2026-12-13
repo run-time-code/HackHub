@@ -1,6 +1,7 @@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useNavigate, useSearchParams, Link } from "react-router-dom";
+import { useNavigate, useSearchParams, useLocation, Link } from "react-router-dom";
+import { useEffect } from "react";
 import { resetPasswordSchema } from "../../lib/validation/authSchemas";
 import { resetPassword } from "../../lib/api/auth";
 import { useAuthMutation } from "../../lib/hooks/useAuthMutation";
@@ -9,8 +10,18 @@ import AuthErrorBanner from "./AuthErrorBanner";
 
 export default function ResetPasswordForm() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams] = useSearchParams();
   const token = searchParams.get("token");
+
+  useEffect(() => {
+    if (!token) return;
+    const params = new URLSearchParams(searchParams);
+    params.delete("token");
+    navigate(`${location.pathname}?${params.toString()}`.replace(/\?$/, ""), {
+      replace: true,
+    });
+  }, [token, searchParams, navigate, location.pathname]);
 
   const {
     register,

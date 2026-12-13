@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
-import { useSearchParams, Link } from "react-router-dom";
+import { useSearchParams, Link, useNavigate, useLocation } from "react-router-dom";
 import { verifyEmail } from "../../lib/api/auth";
 
 export default function VerifyEmail() {
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const location = useLocation();
   const token = searchParams.get("token");
   const pending = searchParams.get("pending");
 
@@ -13,6 +15,11 @@ export default function VerifyEmail() {
 
   useEffect(() => {
     if (!token) return undefined;
+    const params = new URLSearchParams(searchParams);
+    params.delete("token");
+    navigate(`${location.pathname}?${params.toString()}`.replace(/\?$/, ""), {
+      replace: true,
+    });
     let isCurrent = true;
     verifyEmail(token)
       .then(() => {
@@ -22,7 +29,7 @@ export default function VerifyEmail() {
         if (isCurrent) setVerification({ token, status: "error", error: error.message });
       });
     return () => { isCurrent = false; };
-  }, [token]);
+  }, [token, searchParams, navigate, location.pathname]);
 
   return (
     <div className="w-full max-w-sm text-center">

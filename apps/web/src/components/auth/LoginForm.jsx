@@ -9,6 +9,7 @@ import { useAuth } from "../../context/auth-context";
 import PasswordInput from "./PasswordInput";
 import AuthErrorBanner from "./AuthErrorBanner";
 import SocialAuthButtons from "./SocialAuthButtons";
+import { parseOAuthOutcome, safeInternalPath } from "../../lib/authNavigation";
 
 export default function LoginForm() {
   const navigate = useNavigate();
@@ -34,7 +35,7 @@ export default function LoginForm() {
   // httpOnly cookies and route to the dashboard (or surface the failure).
   useEffect(() => {
     const params = new URLSearchParams(location.search);
-    const outcome = params.get("oauth");
+    const outcome = parseOAuthOutcome(params.get("oauth"));
 
     if (!outcome) return;
 
@@ -85,7 +86,7 @@ export default function LoginForm() {
       }
       login(account);
       const redirectTo = location.state?.from
-        ? `${location.state.from.pathname}${location.state.from.search || ""}`
+        ? safeInternalPath(location.state.from)
         : "/dashboard";
       navigate(redirectTo, { replace: true });
     } catch {
