@@ -6,6 +6,7 @@ const isProduction = process.env.NODE_ENV === "production";
 
 const OAUTH_STATE_COOKIE = "oauth_state";
 const OAUTH_STATE_TTL_MS = 10 * 60 * 1000;
+const oauthStates = new Map();
 
 // OAuth login-CSRF protection (the `state` parameter, stateless edition):
 // the browser gets an unguessable random value in a signed httpOnly cookie
@@ -25,6 +26,12 @@ const oauthStateCookieOptions = {
 
 const issueOAuthState = (req, res, next) => {
     const state = crypto.randomBytes(32).toString("hex");
+    oauthStates.set(state, Date.now() + OAUTH_STATE_TTL_MS);
+    for (const [pendingState, expiresAt] of oauthStates.entries()) {
+        if (expiresAt <= Date.now()) {
+            oauthStates.delete(pendingState);
+        }
+    }
 
     res.cookie(OAUTH_STATE_COOKIE, state, oauthStateCookieOptions);
 
@@ -48,12 +55,17 @@ const verifyOAuthState = (req, res, next) => {
     if (
         !fromCookie ||
         !fromQuery ||
+        !oauthStates.get(fromQuery) ||
+        oauthStates.get(fromQuery) <= Date.now() ||
         fromCookie.length !== fromQuery.length ||
         !crypto.timingSafeEqual(
             Buffer.from(fromCookie),
             Buffer.from(fromQuery)
         )
     ) {
+        if (typeof fromQuery === "string") {
+            oauthStates.delete(fromQuery);
+        }
         // Keep browser and API behavior consistent with /oauth-failed.
         if ((req.get("accept") || "").includes("text/html")) {
             const frontendUrl = (
@@ -68,6 +80,7 @@ const verifyOAuthState = (req, res, next) => {
                 "Social login verification failed. Please try again."
         });
     }
+    oauthStates.delete(fromQuery);
 
     next();
 };
@@ -75,6 +88,12 @@ const verifyOAuthState = (req, res, next) => {
 const loginLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
     max: 10,
+    keyGenerator: (req) => {
+        const email = typeof req.body?.email === "string"
+            ? req.body.email.trim().toLowerCase()
+            : "anonymous";
+        return `${email}:${ipKeyGenerator(req.ip)}`;
+    },
     message: {
         message: "Too many login attempts. Please try again later."
     },

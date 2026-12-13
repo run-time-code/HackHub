@@ -835,8 +835,12 @@ const forgotPassword = async (req, res) => {
     } catch (error) {
         logAuthFailure("forgot_password", error);
 
-        return res.status(500).json({
-            message: "Server error"
+        // Provider/database failures must not turn forgotten-password into an
+        // account-enumeration oracle. Keep the public response indistinguishable
+        // for known and unknown accounts.
+        return res.status(200).json({
+            message:
+                "If the account exists, a password reset email has been sent"
         });
     }
 };

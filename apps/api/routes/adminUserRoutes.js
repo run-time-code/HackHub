@@ -2,6 +2,7 @@
 const express = require("express");
 
 const {
+    listUsers,
     banUser,
     unbanUser
 } = require("../controllers/adminUserController");
@@ -15,6 +16,8 @@ const router = express.Router();
 
 // All routes require an authenticated admin.
 router.use(requireAuth, requireRole("admin"));
+
+router.get("/", listUsers);
 
 // Ban a user
 router.patch("/:userId/ban", banUser);

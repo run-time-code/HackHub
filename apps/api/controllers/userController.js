@@ -8,6 +8,7 @@ const {
     onboardingSchema
 } = require("../validators/userValidator");
 const cloudinary = require("../config/cloudinary");
+const { validateImageMagicBytes } = require("../middleware/uploadMiddleware");
 const {
     accessCookieOptions,
     refreshCookieOptions
@@ -414,6 +415,12 @@ const uploadAvatar = async (req, res) => {
         if (!req.file) {
             return res.status(400).json({
                 message: "Avatar image is required"
+            });
+        }
+
+        if (!validateImageMagicBytes(req.file)) {
+            return res.status(400).json({
+                message: "Uploaded file contents do not match a valid JPEG, PNG, or WebP image"
             });
         }
 

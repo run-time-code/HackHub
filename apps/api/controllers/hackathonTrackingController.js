@@ -5,6 +5,7 @@ const Registration = require("../models/Registration");
 const Hackathon = require("../models/Hackathon");
 const { computeStatus } = require("../src/scrapers/normalize");
 const { isHidden } = require("../src/services/hackathonsService");
+const logger = require("../src/utils/logger");
 
 const MAX_HACKATHON_KEY_LENGTH = 200;
 const MAX_NOTES_LENGTH = 2000;
@@ -84,9 +85,7 @@ const saveHackathon = async (req, res) => {
             }
         );
 
-        console.log(
-            `Hackathon saved: ${hackathon} by user ${user}`
-        );
+        logger.info({ hackathon, user }, "Hackathon saved");
 
         return res.status(200).json({
             message: "Hackathon saved successfully",
@@ -139,9 +138,7 @@ const unsaveHackathon = async (req, res) => {
             });
         }
 
-        console.log(
-            `Hackathon unsaved: ${hackathon} by user ${user}`
-        );
+        logger.info({ hackathon, user }, "Hackathon unsaved");
 
         return res.status(200).json({
             message: "Hackathon unsaved successfully"
@@ -201,9 +198,7 @@ const markRegistered = async (req, res) => {
             }
         );
 
-        console.log(
-            `Hackathon marked as registered: ${hackathon} by user ${user}`
-        );
+        logger.info({ hackathon, user }, "Hackathon marked as registered");
 
         return res.status(200).json({
             message: "Hackathon marked as registered successfully",
@@ -355,9 +350,7 @@ const addNotes = async (req, res) => {
             }
         );
 
-        console.log(
-            `Notes updated for hackathon: ${hackathon} by user ${user}`
-        );
+        logger.info({ hackathon, user }, "Hackathon notes updated");
 
         return res.status(200).json({
             message: "Notes added successfully",
