@@ -1,5 +1,11 @@
 # Security Remediation Review
 
+**Review basis:** repository and workspace evidence available on 2026-12-13.
+
+**Overall result:** Not all findings are resolved. Repository-side controls
+exist for several areas, but provider-side and execution evidence is still
+missing for the P0 database and credential findings.
+
 ## Summary
 
 This review covers database remediation findings only:
