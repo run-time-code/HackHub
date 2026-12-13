@@ -32,9 +32,12 @@ const adminReportRoutes = require("./routes/adminReportRoutes");
 const app = express();
 const PORT = process.env.PORT || 5000;
 
-// Behind a hosting proxy (Render) req.ip must come from X-Forwarded-For,
-// otherwise rate limiting and audit logs see the proxy IP for everyone.
-app.set("trust proxy", 1);
+// Trust only the number of hosting-proxy hops explicitly configured.
+// Direct deployments use req.socket.remoteAddress and reject spoofed XFF.
+app.set(
+    "trust proxy",
+    Number(process.env.TRUST_PROXY_HOPS || 0)
+);
 
 // Connect to MongoDB.
 connectDB();

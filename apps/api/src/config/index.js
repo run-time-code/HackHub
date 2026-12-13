@@ -25,6 +25,10 @@ const base = {
   logLevel: process.env.LOG_LEVEL || (env === 'production' ? 'info' : 'debug'),
   sentryDsn: process.env.SENTRY_DSN || '',
   metricsToken: process.env.METRICS_TOKEN || '',
+  // Only trust the configured number of reverse-proxy hops. The default of 0
+  // prevents client-supplied X-Forwarded-For values from changing rate-limit
+  // identity on a directly exposed API.
+  trustProxyHops: Number(process.env.TRUST_PROXY_HOPS || 0),
   // Local-development escape hatch: when Resend is unavailable, skip the
   // verification email and treat new accounts as verified. Never enable in
   // staging or production.
