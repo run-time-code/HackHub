@@ -257,7 +257,7 @@ describe('profile contract', () => {
     assert.equal((await User.findById(user._id)).avatarUrl, '');
   });
 
-  it('returns an actionable service error when avatar storage is not configured', async () => {
+  it('rejects a file with spoofed image MIME but invalid image bytes', async () => {
     const previousConfig = cloudinary.config();
     cloudinary.config({ cloud_name: '', api_key: '', api_secret: '' });
     try {
@@ -272,8 +272,8 @@ describe('profile contract', () => {
         },
         body: form,
       });
-      assert.equal(res.status, 503, JSON.stringify(await res.clone().json()));
-      assert.match((await res.json()).message, /CLOUDINARY_CLOUD_NAME/);
+      assert.equal(res.status, 400, JSON.stringify(await res.clone().json()));
+      assert.match((await res.json()).message, /valid JPEG, PNG, or WebP/i);
     } finally {
       cloudinary.config(previousConfig);
     }
