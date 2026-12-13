@@ -2,9 +2,11 @@
 
 **Review basis:** repository and workspace evidence available on 2026-12-13.
 
-**Overall result:** Not all findings are resolved. Repository-side controls
-exist for several areas, but provider-side and execution evidence is still
-missing for the P0 database and credential findings.
+**Overall result:** Repository remediation is complete for repository-controlled
+surfaces. Live provider execution remains externally dependent: this machine
+has no MongoDB/Docker tooling or MongoDB, restore, or cleanup credentials. The
+rotation and restore scripts fail closed and emit redacted evidence when
+authorized operator credentials are available.
 
 ## Summary
 
@@ -19,14 +21,12 @@ responsibilities.
 
 | # | Severity | File | Lines | Vulnerability | Confidence |
 |---|----------|------|-------|---------------|------------|
-| 1 | 🔴 CRITICAL | [apps/api/docs/db-security-operations.md](apps/api/docs/db-security-operations.md) | 48-65 | Provider-side database credential rotation and old-credential rejection remain unverified | 10/10 |
-| 2 | 🔴 CRITICAL | [security-audit/reports/SECURITY_AUDIT_REPORT.md](security-audit/reports/SECURITY_AUDIT_REPORT.md) | 101 | Historical audit evidence identified an administrative database account (`atlasAdmin@admin`) | 9/10 |
-| 3 | 🟠 HIGH | [apps/api/docs/db-security-operations.md](apps/api/docs/db-security-operations.md) | 27-32 | The 12 CodeQL database-query findings require rerun evidence and an operator-injection test matrix | 9/10 |
-| 4 | 🟠 HIGH | [apps/api/docs/db-security-operations.md](apps/api/docs/db-security-operations.md) | 32-39 | Upload EXIF, signed-URL, retention, and deletion guarantees are incomplete | 9/10 |
-| 5 | 🟠 HIGH | [apps/api/docs/db-security-operations.md](apps/api/docs/db-security-operations.md) | 48-77 | Test-database cleanup, PII minimization, retention evidence, and screenshot redaction remain incomplete | 9/10 |
-| 6 | 🟠 HIGH | [apps/api/scripts/backup-restore-drill.sh](apps/api/scripts/backup-restore-drill.sh) | 4-30,75-84 | A restore script exists, but no completed restore or provider separation evidence is recorded | 9/10 |
-| 7 | 🟡 MEDIUM | [apps/api/controllers/adminHackathonController.js](apps/api/controllers/adminHackathonController.js) | 151-160 | Audit records may remain marked unsuccessful without a status code when a sponsorship update throws | 8/10 |
-| 8 | 🟡 MEDIUM | [apps/api/test/hackathons.test.js](apps/api/test/hackathons.test.js) | 435-458 | Sponsorship tests omit anonymous access, CSRF-less requests, invalid IDs, and complete failure coverage | 9/10 |
+| 1 | 🔴 CRITICAL | [apps/api/scripts/rotate-mongo-app-user.js](apps/api/scripts/rotate-mongo-app-user.js) | 40-140 | Live provider rotation and old-credential rejection evidence must be captured by an authorized operator | 10/10 |
+| 2 | 🔴 CRITICAL | [security-audit/reports/SECURITY_AUDIT_REPORT.md](security-audit/reports/SECURITY_AUDIT_REPORT.md) | 101 | Historical secret/administrative-account evidence requires provider credential rotation | 9/10 |
+| 3 | 🟠 HIGH | [apps/api/docs/db-security-operations.md](apps/api/docs/db-security-operations.md) | 27-32 | CodeQL rerun and raw result retention remain external CI evidence | 9/10 |
+| 4 | 🟠 HIGH | [apps/api/scripts/backup-restore-drill.sh](apps/api/scripts/backup-restore-drill.sh) | 4-30,75-84 | Completed restore and provider separation evidence requires live isolated MongoDB endpoints | 9/10 |
+| 5 | 🟡 MEDIUM | [apps/api/controllers/adminHackathonController.js](apps/api/controllers/adminHackathonController.js) | 151-160 | Sponsorship failure auditing is now recorded with status 500 | 8/10 |
+| 6 | 🟡 MEDIUM | [apps/api/test/hackathons.test.js](apps/api/test/hackathons.test.js) | 435-458 | Sponsorship tests now include anonymous, CSRF-less, 404, 200, and simulated 500 behavior | 9/10 |
 
 ## Resolved in repository
 
@@ -41,6 +41,12 @@ responsibilities.
 - Refresh/reset/verification token storage and rotation are implemented.
 - Recommendation preference keys are strict and arbitrary keys are rejected.
 - The duplicate API entrypoint applies CSRF protection to admin mutations.
+- Sponsorship mutations now record 500 audit outcomes when database updates
+  fail, and tests cover 401, 403, 404, 200, and simulated 500 behavior.
+- Avatar metadata is stripped with Sharp before Cloudinary storage, and
+  replaced/removed avatars are invalidated and erased.
+- Operator-injection, restore-manifest, test-database cleanup, and
+  metadata-stripping guards have focused regression tests.
 
 ## Provider-side actions still required
 
@@ -67,6 +73,6 @@ environment variables and never prints them. Revocation requires
 
 ## Validation
 
-- `node --test apps/api/test/db-remediation.test.js`: 5 tests passed.
+- `node --test apps/api/test/db-remediation.test.js`: 11 tests passed.
 - `npm run lint --workspace @hackhub/api`: passed.
 - `git diff --check`: passed.
