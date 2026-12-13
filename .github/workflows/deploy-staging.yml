@@ -109,6 +109,8 @@ jobs:
           vercel build --token "$VERCEL_TOKEN"
           vercel deploy --prebuilt --token "$VERCEL_TOKEN" > vercel-url.txt
           cat vercel-url.txt
+      - name: Verify frontend security headers
+        run: node scripts/verify-deployment-headers.mjs "$(cat vercel-url.txt)"
 
   smoke:
     name: staging smoke checks

@@ -60,6 +60,12 @@ router.put(
                 });
             }
 
+                if (req.file && !upload.hasAcceptedImageSignature(req.file.buffer)) {
+                    return res.status(400).json({
+                        message: "The uploaded file is not a valid JPEG, PNG, or WebP image"
+                    });
+                }
+
             next();
         });
     },

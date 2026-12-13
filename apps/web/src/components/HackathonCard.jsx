@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { useState } from "react";
+import { safeExternalUrl } from "../lib/urlSafety";
 import {
   formatDate,
   getHackathonId,
@@ -52,8 +53,8 @@ export default function HackathonCard({
             {hackathon.organizer || "HACKHUB LISTING"}
           </p>
           <h3 className="entry-title mt-1 text-lg font-semibold leading-snug text-slate-950">
-            {hackathon.url ? (
-              <a href={hackathon.url} target="_blank" rel="noreferrer" className="rounded-sm hover:text-emerald-800 focus-visible:outline-amber-700">
+            {safeExternalUrl(hackathon.url) ? (
+              <a href={safeExternalUrl(hackathon.url)} target="_blank" rel="noreferrer" className="rounded-sm hover:text-emerald-800 focus-visible:outline-amber-700">
                 {getTitle(hackathon)}
               </a>
             ) : getTitle(hackathon)}

@@ -21,7 +21,10 @@ export function resetPassword(token, payload) {
 }
 
 export function verifyEmail(token) {
-  return request(`/auth/verify-email?token=${encodeURIComponent(token)}`, { method: "GET" });
+  return request("/auth/verify-email", {
+    method: "POST",
+    body: { token },
+  });
 }
 
 export function getCurrentUser() {

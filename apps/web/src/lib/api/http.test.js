@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { apiRequest } from "./http.js";
+import { apiRequest, errorMessage } from "./http.js";
 
 function textResponse(status, body) {
   return {
@@ -63,5 +63,39 @@ describe("http apiRequest session refresh", () => {
 
     await expect(apiRequest("/users/me")).rejects.toThrow("Something went wrong. Please try again.");
     await expect(apiRequest("/users/me")).rejects.toThrow("Something went wrong. Please try again.");
+  });
+
+  it("does not expose stack-like or 4xx internal messages", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn()
+        .mockResolvedValueOnce(textResponse(403, {
+          message: "Forbidden at /app/controllers/team.js:42",
+        }))
+        .mockResolvedValueOnce(textResponse(413, {
+          error: { message: "PayloadTooLargeError: private request bytes" },
+        }))
+        .mockResolvedValueOnce(textResponse(400, {
+          message: "MongoServerError: stack at /home/app/db.js",
+        }))
+    );
+
+    await expect(apiRequest("/teams")).rejects.toThrow("You do not have permission to do that.");
+    await expect(apiRequest("/upload")).rejects.toThrow("The request is too large.");
+    await expect(apiRequest("/profile")).rejects.toThrow(
+      "The request could not be completed. Please check the details and try again.",
+    );
+  });
+
+  it("maps status-based UI errors to generic user-safe copy", () => {
+    expect(errorMessage({ status: 429 })).toBe(
+      "You are moving fast. Try again in a little while.",
+    );
+    expect(errorMessage({ status: 404, message: "private stack" })).toBe(
+      "We could not find that page or record.",
+    );
+    expect(errorMessage({ status: 403, message: "private detail" })).toBe(
+      "You do not have permission to do that.",
+    );
   });
 });

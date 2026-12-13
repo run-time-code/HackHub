@@ -178,11 +178,14 @@ const sendEmail = async ({ to, subject, html, text }) => {
 };
 
 const sendVerificationEmail = async (email, verificationToken) => {
-    const verificationUrl = new URL(
-        "/api/auth/verify-email",
-        `${apiBaseUrl()}/`
-    );
+    const frontendUrl = getFrontendUrl();
+    const verificationUrl = frontendUrl
+        ? new URL("/auth", frontendUrl)
+        : new URL("/api/auth/verify-email", `${apiBaseUrl()}/`);
     verificationUrl.searchParams.set("token", verificationToken);
+    if (frontendUrl) {
+        verificationUrl.searchParams.set("panel", "verify");
+    }
 
     const verificationLink = verificationUrl.toString();
 

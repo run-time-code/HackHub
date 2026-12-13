@@ -41,6 +41,35 @@ function messageFromPayload(payload) {
   );
 }
 
+function safeClientMessage(payload, status) {
+  if (status === 401) return "Please sign in again.";
+  if (status === 403) return "You do not have permission to do that.";
+  if (status === 404) return "We could not find that page or record.";
+  if (status === 413) return "The request is too large.";
+  if (status === 429) return "You are moving fast. Try again in a little while.";
+
+  const message = messageFromPayload(payload);
+  if (typeof message !== "string") return null;
+  const normalized = message.toLowerCase();
+  const unsafeMarkers = [
+    "stack",
+    "\n at ",
+    "mongo",
+    "mongodb",
+    "servererror",
+    "typeerror",
+    "syntaxerror",
+    "/users/",
+    "/home/",
+    "/var/",
+    "/app/",
+  ];
+  if (unsafeMarkers.some((marker) => normalized.includes(marker))) {
+    return null;
+  }
+  return message.slice(0, 300);
+}
+
 async function parsePayload(response) {
   if (response.status === 204) return null;
   const text = await response.text();
@@ -138,9 +167,11 @@ export async function apiRequest(path, options = {}) {
   }
 
   if (!response.ok) {
-    const message = response.status >= 500
-      ? "Something went wrong. Please try again."
-      : messageFromPayload(payload) || `Request failed (${response.status})`;
+    const message =
+      safeClientMessage(payload, response.status)
+      || (response.status >= 500
+        ? "Something went wrong. Please try again."
+        : "The request could not be completed. Please check the details and try again.");
     throw new ApiError(message, {
       status: response.status,
       code: response.status >= 500
@@ -175,10 +206,10 @@ export function errorMessage(error, fallback = "Something went wrong. Try again.
     return "You are moving fast. Try again in a little while.";
   }
   if (error?.status === 404) {
-    return error.message || "We could not find that page or record.";
+    return "We could not find that page or record.";
   }
   if (error?.status === 403) {
-    return error.message || "You do not have permission to do that.";
+    return "You do not have permission to do that.";
   }
   if (error?.status === 0) {
     return "The network dropped the request. Check your connection and retry.";

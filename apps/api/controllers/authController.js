@@ -202,7 +202,7 @@ const register = async (req, res) => {
 // ==============================
 const verifyEmail = async (req, res) => {
     try {
-        const { token } = req.query;
+        const { token } = req.body || {};
 
         if (!token || typeof token !== "string") {
             return res.status(400).json({
