@@ -1,35 +1,33 @@
-import { useEffect, useState } from "react";
-import { useSearchParams, Link, useNavigate, useLocation } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { useSearchParams, Link } from "react-router-dom";
 import { verifyEmail } from "../../lib/api/auth";
+import { clearAuthLinkToken, getAuthLinkToken } from "../../lib/authLinkToken";
 
 export default function VerifyEmail() {
   const [searchParams] = useSearchParams();
-  const navigate = useNavigate();
-  const location = useLocation();
-  const token = searchParams.get("token");
+  const [token] = useState(() => getAuthLinkToken("verify"));
   const pending = searchParams.get("pending");
 
   const [verification, setVerification] = useState(null);
+  const verificationRequest = useRef(null);
   const status = !token ? (pending ? "pending" : "error") :
     verification?.token === token ? verification.status : "verifying";
 
   useEffect(() => {
     if (!token) return undefined;
-    const params = new URLSearchParams(searchParams);
-    params.delete("token");
-    navigate(`${location.pathname}?${params.toString()}`.replace(/\?$/, ""), {
-      replace: true,
-    });
+    verificationRequest.current ||= verifyEmail(token);
     let isCurrent = true;
-    verifyEmail(token)
+    verificationRequest.current
       .then(() => {
+        clearAuthLinkToken(token);
         if (isCurrent) setVerification({ token, status: "success", error: null });
       })
       .catch((error) => {
+        clearAuthLinkToken(token);
         if (isCurrent) setVerification({ token, status: "error", error: error.message });
       });
     return () => { isCurrent = false; };
-  }, [token, searchParams, navigate, location.pathname]);
+  }, [token]);
 
   return (
     <div className="w-full max-w-sm text-center">

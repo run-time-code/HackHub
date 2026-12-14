@@ -65,6 +65,19 @@ const getFrontendUrl = () => {
     }
 };
 
+const buildAuthActionUrl = (panel, token, apiPath) => {
+    const frontendUrl = getFrontendUrl();
+    const url = frontendUrl
+        ? new URL("/auth", frontendUrl)
+        : new URL(`/api/auth/${apiPath}`, `${apiBaseUrl()}/`);
+
+    if (frontendUrl) {
+        url.searchParams.set("panel", panel);
+    }
+    url.hash = new URLSearchParams({ token }).toString();
+    return url.toString();
+};
+
 // Shared, email-client-friendly HTML layout with inline CSS.
 const createEmailHtml = ({
     title,
@@ -178,16 +191,11 @@ const sendEmail = async ({ to, subject, html, text }) => {
 };
 
 const sendVerificationEmail = async (email, verificationToken) => {
-    const frontendUrl = getFrontendUrl();
-    const verificationUrl = frontendUrl
-        ? new URL("/auth", frontendUrl)
-        : new URL("/api/auth/verify-email", `${apiBaseUrl()}/`);
-    verificationUrl.searchParams.set("token", verificationToken);
-    if (frontendUrl) {
-        verificationUrl.searchParams.set("panel", "verify");
-    }
-
-    const verificationLink = verificationUrl.toString();
+    const verificationLink = buildAuthActionUrl(
+        "verify",
+        verificationToken,
+        "verify-email"
+    );
 
     const html = createEmailHtml({
         title: "Verify your HackHub email",
@@ -314,9 +322,7 @@ const sendReminderEmail = async (email, reminder) => {
 
 
 const sendPasswordResetEmail = async (email, resetToken) => {
-    // The current reset endpoint is POST-only and requires { token, password }
-    // in the request body. Do not link to it as though it were a reset page.
-    // Until a reset page is available, include the token for backend/API testing.
+    const resetLink = buildAuthActionUrl("reset", resetToken, "reset-password");
     const html = createEmailHtml({
         title: "Password reset request",
         preheader: "Instructions for your HackHub password reset.",
@@ -326,32 +332,24 @@ const sendPasswordResetEmail = async (email, resetToken) => {
             </p>
 
             <p style="font-size: 14px; line-height: 1.8; color: #475569;">
-                Your password reset token is shown below. It expires in 15 minutes.
-            </p>
-
-            <div style="padding: 14px; background-color: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 6px; font-family: monospace; font-size: 13px; line-height: 1.7; overflow-wrap: anywhere;">
-                ${escapeHtml(resetToken)}
-            </div>
-
-            <p style="font-size: 13px; line-height: 1.8; color: #64748b;">
-                The password reset API currently requires a POST request containing this token and your new password. Do not share this token with anyone.
+                Use the secure link below to choose a new password. It expires in 15 minutes.
             </p>
 
             <p style="font-size: 14px; line-height: 1.8; color: #475569;">
                 If you didn't request a password reset, you can ignore this email.
             </p>
-        `
+        `,
+        actionLabel: "Reset password",
+        actionUrl: resetLink
     });
 
     const text = [
         "We received a request to reset your HackHub password.",
         "",
-        "Password reset token:",
-        resetToken,
+        "Choose a new password using this secure link:",
+        resetLink,
         "",
         "This token expires in 15 minutes.",
-        "The current reset API requires a POST request with the token and your new password.",
-        "Do not share this token with anyone.",
         "",
         "If you didn't request a password reset, ignore this email."
     ].join("\n");
@@ -367,6 +365,8 @@ const sendPasswordResetEmail = async (email, resetToken) => {
 module.exports = {
     sendVerificationEmail,
     sendPasswordResetEmail,
+    buildVerificationUrl: (token) => buildAuthActionUrl("verify", token, "verify-email"),
+    buildPasswordResetUrl: (token) => buildAuthActionUrl("reset", token, "reset-password"),
     sendTeamEmail,
     buildReminderEmail,
     sendReminderEmail

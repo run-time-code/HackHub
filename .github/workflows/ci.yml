@@ -32,6 +32,10 @@ jobs:
       - run: npm run lint --workspace @hackhub/web
       - run: npm test --workspace @hackhub/web
       - run: npm run build --workspace @hackhub/web
+      - name: Install Chromium for browser tests
+        run: npx playwright install --with-deps chromium
+      - name: Run browser security tests
+        run: npm run test:e2e --workspace @hackhub/web
 
   backend:
     name: backend (lint, test)
@@ -51,6 +55,8 @@ jobs:
       - run: npm ci
       - run: npm run lint --workspace @hackhub/api
       - run: npm test --workspace @hackhub/api
+        env:
+          MONGOMS_VERSION: 8.2.11
 
   gitleaks:
     name: Secret scanning (Gitleaks)
