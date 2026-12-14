@@ -2,7 +2,8 @@ let pendingToken = null;
 
 export function captureAuthLinkToken() {
   const url = new URL(window.location.href);
-  const handoff = url.searchParams.get("handoff");
+  const handoff = new URLSearchParams(url.hash.slice(1)).get("handoff") ||
+    url.searchParams.get("handoff");
   if (!handoff) return pendingToken;
 
   const requestedPanel = url.searchParams.get("panel");
@@ -10,6 +11,7 @@ export function captureAuthLinkToken() {
     handoff,
     panel: requestedPanel || (url.pathname.endsWith("/reset-password") ? "reset" : "verify"),
   };
+  url.hash = "";
   url.searchParams.delete("handoff");
   window.history.replaceState(
     window.history.state,

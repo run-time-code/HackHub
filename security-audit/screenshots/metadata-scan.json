@@ -1,0 +1,105 @@
+{
+  "scanner": "security-audit/scan_screenshot_metadata.py",
+  "generatedAt": "2026-12-14T17:26:32.127756+00:00",
+  "pngCount": 13,
+  "allPngsValid": true,
+  "pngMetadataClean": true,
+  "absolutePathsInIndex": [],
+  "syntheticFixtureDomains": [
+    "audit.local"
+  ],
+  "visualContentReview": "not checked by this scanner",
+  "screenshots": [
+    {
+      "file": "01-landing.png",
+      "sha256": "39c8f959044ff74ca371214e613c679b3f2e1a3106d1c898ad410633e10b3004",
+      "width": 1440,
+      "height": 5879,
+      "metadataChunks": []
+    },
+    {
+      "file": "02-auth-login.png",
+      "sha256": "8a6628becc78ed96b25802fd5c19932829e3d30362ef65fade01c162a3833663",
+      "width": 1440,
+      "height": 900,
+      "metadataChunks": []
+    },
+    {
+      "file": "03-auth-register.png",
+      "sha256": "4d3edee3eb8478dfa3dac307d79791b742b15e5de03ff32f958c93560b30a6c8",
+      "width": 1440,
+      "height": 900,
+      "metadataChunks": []
+    },
+    {
+      "file": "04-faq.png",
+      "sha256": "c86113787ecfa4e64cedb0128646fdd92d438ff50b5208a41a2a30eb13229518",
+      "width": 1440,
+      "height": 2863,
+      "metadataChunks": []
+    },
+    {
+      "file": "05-privacy.png",
+      "sha256": "69c79d3143d20ecf29bf41f3bb83155e22bfd2cba448c019c607c268da89b5ca",
+      "width": 1440,
+      "height": 4415,
+      "metadataChunks": []
+    },
+    {
+      "file": "06-dashboard.png",
+      "sha256": "205095f79969e79299801d9026d65a0e37f94bb0d946655e14bb9c33a2892581",
+      "width": 1440,
+      "height": 1638,
+      "metadataChunks": []
+    },
+    {
+      "file": "07-discover.png",
+      "sha256": "84365c6bbc2f8c43d28509632daa0d798ac86493807999443ec6982d12154727",
+      "width": 1440,
+      "height": 1820,
+      "metadataChunks": []
+    },
+    {
+      "file": "08-teammates.png",
+      "sha256": "c98d3b1443b25a076575a664ac53fa0712d09b8e5d69d32128cdde15c9aa469f",
+      "width": 1440,
+      "height": 1348,
+      "metadataChunks": []
+    },
+    {
+      "file": "09-teams.png",
+      "sha256": "e8a26750d81c34167214eabe608e32e193f88c279c87ea8c9f8378f6b1b9ce3c",
+      "width": 1440,
+      "height": 967,
+      "metadataChunks": []
+    },
+    {
+      "file": "10-requests.png",
+      "sha256": "2f8a2c1749bb0eb906246a14418f3ae1118c6df22a4b14f0d3d25b4cd0c9bafb",
+      "width": 1440,
+      "height": 1021,
+      "metadataChunks": []
+    },
+    {
+      "file": "11-calendar.png",
+      "sha256": "3a23e89c7961d0e212fb2b81ac4702cc69f0c0fecf1ec97a004960d1f53039b2",
+      "width": 1440,
+      "height": 1710,
+      "metadataChunks": []
+    },
+    {
+      "file": "12-profile.png",
+      "sha256": "2c2c29860c80ea751f9a7e6876d6db8f166db167ca879f450588c15a92000b62",
+      "width": 1440,
+      "height": 2740,
+      "metadataChunks": []
+    },
+    {
+      "file": "13-settings.png",
+      "sha256": "bbf4eb73fbb3f1b6c4a43b632d37eb6bf0a123a36c40bb09a8693328202a2b9c",
+      "width": 1440,
+      "height": 1158,
+      "metadataChunks": []
+    }
+  ]
+}

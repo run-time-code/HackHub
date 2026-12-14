@@ -10,7 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).parent
 SCREENSHOTS = ROOT / "screenshots"
 INDEX = SCREENSHOTS / "index.json"
-OUTPUT = SCREENSHOTS / "privacy-review.json"
+OUTPUT = SCREENSHOTS / "metadata-scan.json"
 METADATA_CHUNKS = {b"eXIf", b"tEXt", b"zTXt", b"iTXt", b"tIME"}
 
 
@@ -76,7 +76,7 @@ def main():
         "pngMetadataClean": all(not item["metadataChunks"] for item in files),
         "absolutePathsInIndex": [],
         "syntheticFixtureDomains": fixture_domains,
-        "visualContentReview": "required; this scanner checks PNG metadata, not visible text",
+        "visualContentReview": "not checked by this scanner",
         "screenshots": files,
     }
     OUTPUT.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
