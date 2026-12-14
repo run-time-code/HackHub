@@ -48,7 +48,7 @@ describe('auth routes mounted on the src entrypoint', () => {
     assert.ok(res.headers.get('set-cookie')?.includes('psifi.x-csrf-token'));
   });
 
-  it('serves token-fragment handoff pages for API-only email links', async () => {
+  it('serves opaque-handoff pages for API-only email links', async () => {
     const verification = await fetch(`${base}/auth/verify-email`);
     const verificationHtml = await verification.text();
     assert.equal(verification.status, 200);
@@ -64,7 +64,7 @@ describe('auth routes mounted on the src entrypoint', () => {
     const client = await fetch(`${base}/auth/auth-handoff.js`);
     const clientSource = await client.text();
     assert.equal(client.status, 200);
-    assert.match(clientSource, /location\.hash/);
+    assert.match(clientSource, /location\.search/);
     assert.match(clientSource, /history\.replaceState/);
   });
 

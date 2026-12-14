@@ -2,16 +2,15 @@ let pendingToken = null;
 
 export function captureAuthLinkToken() {
   const url = new URL(window.location.href);
-  const hashParams = new URLSearchParams(url.hash.slice(1));
-  const token = url.searchParams.get("token") || hashParams.get("token");
-  if (!token) return pendingToken;
+  const handoff = url.searchParams.get("handoff");
+  if (!handoff) return pendingToken;
 
   const requestedPanel = url.searchParams.get("panel");
   pendingToken = {
-    token,
+    handoff,
     panel: requestedPanel || (url.pathname.endsWith("/reset-password") ? "reset" : "verify"),
   };
-  url.searchParams.delete("token");
+  url.searchParams.delete("handoff");
   window.history.replaceState(
     window.history.state,
     "",
@@ -22,9 +21,9 @@ export function captureAuthLinkToken() {
 
 export function getAuthLinkToken(panel) {
   const linkToken = captureAuthLinkToken();
-  return linkToken?.panel === panel ? linkToken.token : null;
+  return linkToken?.panel === panel ? linkToken.handoff : null;
 }
 
 export function clearAuthLinkToken(token) {
-  if (pendingToken?.token === token) pendingToken = null;
+  if (pendingToken?.handoff === token) pendingToken = null;
 }

@@ -40,7 +40,7 @@ describe("auth token links", () => {
   });
 
   it("keeps the reset token usable after cleaning it from the URL", async () => {
-    window.history.replaceState({}, "", "/auth?panel=reset&token=reset-token");
+    window.history.replaceState({}, "", "/auth?panel=reset&handoff=reset-handoff");
 
     await act(async () => {
       root.render(<BrowserRouter><ResetPasswordForm /></BrowserRouter>);
@@ -53,7 +53,7 @@ describe("auth token links", () => {
 
   it("completes email verification after removing the token from the URL", async () => {
     vi.mocked(verifyEmail).mockResolvedValue({});
-    window.history.replaceState({}, "", "/auth?panel=verify#token=verify-token");
+    window.history.replaceState({}, "", "/auth?panel=verify&handoff=verify-handoff");
 
     await act(async () => {
       root.render(<BrowserRouter><VerifyEmail /></BrowserRouter>);
@@ -64,6 +64,6 @@ describe("auth token links", () => {
     expect(container.textContent).not.toContain("Verification failed");
     expect(window.location.search).toBe("?panel=verify");
     expect(window.location.hash).toBe("");
-    expect(verifyEmail).toHaveBeenCalledWith("verify-token");
+    expect(verifyEmail).toHaveBeenCalledWith("verify-handoff");
   });
 });

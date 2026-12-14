@@ -6,11 +6,11 @@
     const flow = document.body.dataset.authFlow;
     const status = document.getElementById("auth-status");
     const form = document.getElementById("reset-password-form");
-    const token = new URLSearchParams(window.location.hash.slice(1)).get("token");
+    const handoff = new URLSearchParams(window.location.search).get("handoff");
 
     window.history.replaceState(null, "", window.location.pathname);
 
-    if (!token) {
+    if (!handoff) {
         status.textContent = "This link is invalid or has expired. Request a new link from HackHub.";
         return;
     }
@@ -29,7 +29,7 @@
                 "Content-Type": "application/json",
                 "X-CSRF-Token": csrfToken,
             },
-            body: JSON.stringify({ ...body, token }),
+            body: JSON.stringify({ ...body, handoff }),
         });
     }
 
