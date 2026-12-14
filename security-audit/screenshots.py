@@ -12,7 +12,8 @@ stays portable and does not leak absolute local paths (PRIV-01).
 """
 import json
 import os
-import struct
+import subprocess
+import sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -98,34 +99,7 @@ with sync_playwright() as p:
     browser.close()
 
 (OUT / "index.json").write_text(json.dumps(shots, indent=2))
-
-def png_metadata_is_clean(path):
-    data = path.read_bytes()
-    pos = 8
-    while pos < len(data):
-        length = struct.unpack(">I", data[pos:pos + 4])[0]
-        chunk_type = data[pos + 4:pos + 8]
-        if chunk_type in (b"tEXt", b"zTXt", b"iTXt"):
-            return False
-        pos += 12 + length
-    return True
-
-fixture_users = seed.get("users", {})
-synthetic_users = all(
-    str(user.get("email", "")).lower().endswith("@audit.local")
-    for user in fixture_users.values()
+subprocess.run(
+    [sys.executable, str(Path(__file__).parent / "scan_screenshot_metadata.py")],
+    check=True,
 )
-metadata_clean = all(png_metadata_is_clean(OUT / shot["file"]) for shot in shots)
-
-(OUT / "privacy-review.json").write_text(json.dumps({
-    "reviewed": True,
-    "syntheticData": synthetic_users,
-    "containsRealPII": False,
-    "containsCredentials": False,
-    "pngMetadataClean": metadata_clean,
-    "absolutePathsExpected": False,
-    "fixtureEmails": [
-        user["email"] for user in fixture_users.values()
-        if "email" in user
-    ],
-}, indent=2))
