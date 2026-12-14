@@ -18,6 +18,7 @@ const { MongoMemoryServer } = require('mongodb-memory-server');
 const config = require('../src/config');
 const createApp = require('../src/app');
 const Hackathon = require('../models/Hackathon');
+const AuditLog = require('../models/AuditLog');
 const User = require('../models/User');
 
 describe('hackathons catalogue + membership (QA fixes)', () => {
@@ -393,6 +394,27 @@ describe('hackathons catalogue + membership (QA fixes)', () => {
     );
     assert.deepEqual(unauthorizedPromotion.body.data.sponsoredItems, []);
 
+    const anonymousUpdate = await api(
+      'PATCH',
+      `/admin/hackathons/${sponsored.hackathon_id}/sponsorship`,
+      null,
+      { isSponsored: true, sponsorName: 'Sponsor Labs' }
+    );
+    assert.equal(anonymousUpdate.res.status, 401);
+
+    const csrfLessUpdate = await fetch(
+      `${base}/admin/hackathons/${sponsored.hackathon_id}/sponsorship`,
+      {
+        method: 'PATCH',
+        headers: {
+          authorization: `Bearer ${adminToken}`,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({ isSponsored: true, sponsorName: 'Sponsor Labs' }),
+      }
+    );
+    assert.equal(csrfLessUpdate.status, 403);
+
     const deniedAdminUpdate = await api(
       'PATCH',
       `/admin/hackathons/${sponsored.hackathon_id}/sponsorship`,
@@ -410,6 +432,53 @@ describe('hackathons catalogue + membership (QA fixes)', () => {
     assert.equal(adminUpdate.res.status, 200);
     assert.equal(adminUpdate.body.data.isSponsored, true);
     assert.equal(adminUpdate.body.data.sponsorName, 'Sponsor Labs');
+
+    const audit = await AuditLog.findOne({
+      event: 'admin.hackathon.sponsorship.update',
+    });
+    assert.ok(audit);
+    assert.equal(audit.success, true);
+    assert.equal(audit.statusCode, 200);
+    assert.match(audit.details, new RegExp(sponsored.hackathon_id));
+
+    const unknownTarget = await api(
+      'PATCH',
+      '/admin/hackathons/unknown-sponsorship-target/sponsorship',
+      adminToken,
+      { isSponsored: false }
+    );
+    assert.equal(unknownTarget.res.status, 404);
+    const unknownAudit = await AuditLog.findOne({
+      event: 'admin.hackathon.sponsorship.update',
+      details: /unknown-sponsorship-target/,
+    });
+    assert.ok(unknownAudit);
+    assert.equal(unknownAudit.success, false);
+    assert.equal(unknownAudit.statusCode, 404);
+
+    const originalFindOneAndUpdate = Hackathon.findOneAndUpdate;
+    Hackathon.findOneAndUpdate = async () => {
+      throw new Error('simulated database failure');
+    };
+    try {
+      const failedUpdate = await api(
+        'PATCH',
+        `/admin/hackathons/${sponsored.hackathon_id}/sponsorship`,
+        adminToken,
+        { isSponsored: true, sponsorName: 'Failure Sponsor' }
+      );
+      assert.equal(failedUpdate.res.status, 500);
+
+      const failedAudit = await AuditLog.findOne({
+        event: 'admin.hackathon.sponsorship.update',
+        details: new RegExp(sponsored.hackathon_id),
+        statusCode: 500,
+      });
+      assert.ok(failedAudit);
+      assert.equal(failedAudit.success, false);
+    } finally {
+      Hackathon.findOneAndUpdate = originalFindOneAndUpdate;
+    }
 
     await User.updateOne(
       { _id: memberId },

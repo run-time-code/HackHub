@@ -155,6 +155,21 @@ describe('profile contract', () => {
       });
       await assert.rejects(candidate.validate(), mongoose.Error.ValidationError);
     }
+
+    const strictPreferences = new User({
+      name: 'Strict Preferences',
+      email: 'strict-preferences@test.com',
+      preferences: { interests: ['AI'], isAdmin: true },
+    });
+    assert.equal(strictPreferences.preferences.isAdmin, undefined);
+    const arbitraryKey = await put('/users/me', {
+      preferences: { interests: ['AI'], arbitraryStoredKey: 'unexpected' },
+    });
+    assert.equal(arbitraryKey.res.status, 400);
+    assert.equal(
+      (await User.findById(user._id)).preferences.arbitraryStoredKey,
+      undefined
+    );
   });
 
   it('records and withdraws explicit consent for sponsored recommendations', async () => {
@@ -328,7 +343,13 @@ describe('profile contract', () => {
     cloudinary.config({ cloud_name: '', api_key: '', api_secret: '' });
     try {
       const form = new FormData();
-      form.append('avatar', new Blob(['image'], { type: 'image/png' }), 'avatar.png');
+      form.append(
+        'avatar',
+        new Blob([
+          new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+        ], { type: 'image/png' }),
+        'avatar.png'
+      );
       const res = await fetch(`${base}/users/avatar`, {
         method: 'PUT',
         headers: {
@@ -343,6 +364,23 @@ describe('profile contract', () => {
     } finally {
       cloudinary.config(previousConfig);
     }
+  });
+
+  it('rejects spoofed avatar MIME types before contacting storage', async () => {
+    const form = new FormData();
+    form.append('avatar', new Blob(['not an image'], { type: 'image/png' }), 'avatar.png');
+    const res = await fetch(`${base}/users/avatar`, {
+      method: 'PUT',
+      headers: {
+        authorization: `Bearer ${token}`,
+        'x-csrf-token': csrf.token,
+        cookie: csrf.cookie,
+      },
+      body: form,
+    });
+
+    assert.equal(res.status, 400);
+    assert.match((await res.json()).message, /valid JPEG, PNG, or WebP/);
   });
 
   it('GET /users/public/:id never exposes private profile fields', async () => {

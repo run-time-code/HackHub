@@ -1,5 +1,6 @@
 
 const Hackathon = require("../models/Hackathon");
+const AuditLog = require("../models/AuditLog");
 const {
     invalidateHackathonCache,
     serialize
@@ -107,7 +108,21 @@ const setHackathonSponsorship = async (req, res) => {
         });
     }
 
+    let auditLog = null;
     try {
+        auditLog = await AuditLog.create({
+            event: "admin.hackathon.sponsorship.update",
+            userId: req.user?.id || null,
+            success: false,
+            ip: req.ip || null,
+            userAgent: req.get("user-agent") || null,
+            details: JSON.stringify({
+                hackathon_id,
+                isSponsored,
+                sponsorName: isSponsored ? normalizedSponsorName : ""
+            })
+        });
+
         const hackathon = await Hackathon.findOneAndUpdate(
             { hackathon_id },
             {
@@ -120,10 +135,19 @@ const setHackathonSponsorship = async (req, res) => {
         );
 
         if (!hackathon) {
+            await AuditLog.updateOne(
+                { _id: auditLog._id },
+                { $set: { statusCode: 404 } }
+            );
             return res.status(404).json({
                 message: "Hackathon not found"
             });
         }
+
+        await AuditLog.updateOne(
+            { _id: auditLog._id },
+            { $set: { success: true, statusCode: 200 } }
+        );
 
         invalidateHackathonCache();
         return res.status(200).json({
@@ -134,6 +158,16 @@ const setHackathonSponsorship = async (req, res) => {
         });
     } catch (error) {
         console.error("Set hackathon sponsorship error:", error);
+        if (auditLog?._id) {
+            try {
+                await AuditLog.updateOne(
+                    { _id: auditLog._id },
+                    { $set: { success: false, statusCode: 500 } }
+                );
+            } catch (auditError) {
+                console.error("Set sponsorship audit status error:", auditError);
+            }
+        }
         return res.status(500).json({
             message: "Server error"
         });

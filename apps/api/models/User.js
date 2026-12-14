@@ -55,7 +55,7 @@ const recommendationPreferencesSchema = new mongoose.Schema(
     },
     {
         _id: false,
-        strict: false
+        strict: true
     }
 );
 

@@ -1,4 +1,5 @@
 const User = require("../models/User");
+const cloudinary = require("../config/cloudinary");
 const {
     suspendUserSideEffects,
     purgeUserRows
@@ -46,7 +47,7 @@ const purgeDeletedAccounts = async () => {
             $lte: cutoff
         }
     })
-        .select("_id")
+        .select("_id +avatarPublicId")
         .lean();
 
     const result = {
@@ -58,8 +59,22 @@ const purgeDeletedAccounts = async () => {
         deletedJoinRequests: 0
     };
 
-    for (const { _id } of deletedUsers) {
+    for (const { _id, avatarPublicId } of deletedUsers) {
         await suspendUserSideEffects(_id);
+
+        if (avatarPublicId) {
+            const storageConfig = cloudinary.config();
+            if (!storageConfig.cloud_name || !storageConfig.api_key || !storageConfig.api_secret) {
+                throw new Error("Cloudinary must be configured to erase a retained avatar");
+            }
+
+            const result = await cloudinary.uploader.destroy(avatarPublicId, {
+                resource_type: "image"
+            });
+            if (!["ok", "not found"].includes(result?.result)) {
+                throw new Error("Cloudinary did not confirm avatar erasure");
+            }
+        }
 
         const rows = await purgeUserRows(_id);
 

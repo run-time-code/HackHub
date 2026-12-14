@@ -243,6 +243,86 @@ describe('authentication hardening', () => {
     assert.equal(unknown.body.message, exact.body.message);
   });
 
+  it('hashes, expires and consumes verification and reset tokens', async () => {
+    const verificationToken = 'single-use-email-verification-token';
+    const verifiedUser = await User.create({
+      name: 'Token Verification',
+      email: 'token-verification@example.com',
+      emailVerificationTokenHash: hash(verificationToken),
+      emailVerificationTokenExpiresAt: new Date(Date.now() + 60_000),
+    });
+
+    const verification = await fetch(
+      `${base}/auth/verify-email?token=${encodeURIComponent(verificationToken)}`
+    );
+    assert.equal(verification.status, 200);
+    const verified = await User.findById(verifiedUser._id);
+    assert.equal(verified.emailVerified, true);
+    assert.equal(verified.emailVerificationTokenHash, null);
+    assert.equal(verified.emailVerificationTokenExpiresAt, null);
+
+    const reusedVerification = await fetch(
+      `${base}/auth/verify-email?token=${encodeURIComponent(verificationToken)}`
+    );
+    assert.equal(reusedVerification.status, 400);
+
+    const expiredVerificationToken = 'expired-email-verification-token';
+    await User.create({
+      name: 'Expired Verification',
+      email: 'expired-verification@example.com',
+      emailVerificationTokenHash: hash(expiredVerificationToken),
+      emailVerificationTokenExpiresAt: new Date(Date.now() - 1_000),
+    });
+    const expiredVerification = await fetch(
+      `${base}/auth/verify-email?token=${encodeURIComponent(expiredVerificationToken)}`
+    );
+    assert.equal(expiredVerification.status, 400);
+
+    const resetToken = 'single-use-password-reset-token';
+    const resetUser = await User.create({
+      name: 'Token Reset',
+      email: 'token-reset@example.com',
+      passwordResetTokenHash: hash(resetToken),
+      passwordResetTokenExpiresAt: new Date(Date.now() + 60_000),
+      refreshTokenHash: hash('active-session-token'),
+      refreshTokenExpiresAt: new Date(Date.now() + 60_000),
+    });
+    assert.notEqual(resetUser.passwordResetTokenHash, resetToken);
+
+    const reset = await post('/auth/reset-password', {
+      token: resetToken,
+      password: 'New-Pass1!',
+    });
+    assert.equal(reset.res.status, 200);
+
+    const resetStored = await User.findById(resetUser._id).select('+password');
+    assert.equal(resetStored.passwordResetTokenHash, null);
+    assert.equal(resetStored.passwordResetTokenExpiresAt, null);
+    assert.equal(resetStored.refreshTokenHash, null);
+    assert.equal(resetStored.refreshTokenExpiresAt, null);
+    assert.equal(resetStored.tokenVersion, 1);
+    assert.equal(await bcrypt.compare('New-Pass1!', resetStored.password), true);
+
+    const reusedReset = await post('/auth/reset-password', {
+      token: resetToken,
+      password: 'New-Pass1!',
+    });
+    assert.equal(reusedReset.res.status, 400);
+
+    const expiredResetToken = 'expired-password-reset-token';
+    await User.create({
+      name: 'Expired Reset',
+      email: 'expired-reset@example.com',
+      passwordResetTokenHash: hash(expiredResetToken),
+      passwordResetTokenExpiresAt: new Date(Date.now() - 1_000),
+    });
+    const expiredReset = await post('/auth/reset-password', {
+      token: expiredResetToken,
+      password: 'New-Pass1!',
+    });
+    assert.equal(expiredReset.res.status, 400);
+  });
+
   it('rejects OAuth login for a banned provider account', async () => {
     await User.create({
       name: 'Banned OAuth',
