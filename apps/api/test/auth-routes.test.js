@@ -64,7 +64,8 @@ describe('auth routes mounted on the src entrypoint', () => {
     const client = await fetch(`${base}/auth/auth-handoff.js`);
     const clientSource = await client.text();
     assert.equal(client.status, 200);
-    assert.match(clientSource, /location\.search/);
+    assert.match(clientSource, /url\.hash/);
+    assert.match(clientSource, /url\.searchParams\.get\("handoff"\)/);
     assert.match(clientSource, /history\.replaceState/);
   });
 

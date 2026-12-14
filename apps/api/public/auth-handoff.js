@@ -6,9 +6,11 @@
     const flow = document.body.dataset.authFlow;
     const status = document.getElementById("auth-status");
     const form = document.getElementById("reset-password-form");
-    const handoff = new URLSearchParams(window.location.search).get("handoff");
+    const url = new URL(window.location.href);
+    const handoff = new URLSearchParams(url.hash.slice(1)).get("handoff") ||
+        url.searchParams.get("handoff");
 
-    window.history.replaceState(null, "", window.location.pathname);
+    window.history.replaceState(null, "", url.pathname);
 
     if (!handoff) {
         status.textContent = "This link is invalid or has expired. Request a new link from HackHub.";
