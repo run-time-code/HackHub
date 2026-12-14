@@ -11,7 +11,7 @@ describe("email authentication links", () => {
   const originalFrontendUrl = process.env.FRONTEND_URL;
   const originalApiBaseUrl = process.env.API_BASE_URL;
 
-  it("keeps tokens in URL fragments for the frontend auth panels", () => {
+  it("uses opaque handoff IDs instead of tokens for frontend auth panels", () => {
     process.env.FRONTEND_URL = "https://frontend.example.com";
 
     for (const [link, panel] of [
@@ -21,7 +21,7 @@ describe("email authentication links", () => {
       const url = new URL(link);
       assert.equal(url.searchParams.get("panel"), panel);
       assert.equal(url.searchParams.has("token"), false);
-      assert.equal(new URLSearchParams(url.hash.slice(1)).get("token"), `${panel === "verify" ? "verify" : "reset"}-secret`);
+      assert.equal(url.searchParams.get("handoff"), `${panel === "verify" ? "verify" : "reset"}-secret`);
     }
   });
 
@@ -31,8 +31,8 @@ describe("email authentication links", () => {
 
     const url = new URL(buildVerificationUrl("verify-secret"));
     assert.equal(url.pathname, "/api/auth/verify-email");
-    assert.equal(url.search, "");
-    assert.equal(new URLSearchParams(url.hash.slice(1)).get("token"), "verify-secret");
+    assert.equal(url.searchParams.get("handoff"), "verify-secret");
+    assert.equal(url.hash, "");
   });
 
   it("restores the environment after its test cases", () => {
