@@ -35,7 +35,7 @@ describe("resetPassword", () => {
       })
     );
 
-    await resetPassword("reset-token", { password: "new-password" });
+    await resetPassword("reset-handoff", { password: "new-password" });
 
     const call = calls.find((entry) => entry.url.endsWith("/auth/reset-password"));
 
@@ -43,7 +43,7 @@ describe("resetPassword", () => {
     expect(call.url).not.toContain("token=");
     expect(JSON.parse(call.init.body)).toEqual({
       password: "new-password",
-      token: "reset-token",
+      handoff: "reset-handoff",
     });
   });
 
@@ -70,13 +70,13 @@ describe("resetPassword", () => {
         })
       );
 
-      await verifyEmail("verify-token");
+      await verifyEmail("verify-handoff");
 
       const call = calls.find((entry) => entry.url.endsWith("/auth/verify-email"));
 
       expect(call).toBeTruthy();
       expect(call.url).not.toContain("token=");
-      expect(JSON.parse(call.init.body)).toEqual({ token: "verify-token" });
+      expect(JSON.parse(call.init.body)).toEqual({ handoff: "verify-handoff" });
     });
   });
 });

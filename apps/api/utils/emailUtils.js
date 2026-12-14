@@ -74,7 +74,7 @@ const buildAuthActionUrl = (panel, token, apiPath) => {
     if (frontendUrl) {
         url.searchParams.set("panel", panel);
     }
-    url.hash = new URLSearchParams({ token }).toString();
+    url.searchParams.set("handoff", token);
     return url.toString();
 };
 

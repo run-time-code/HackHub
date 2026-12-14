@@ -257,6 +257,27 @@ const userSchema = new mongoose.Schema(
             type: Date,
             default: null
         },
+        authActionHandoffHash: {
+            type: String,
+            default: null,
+            select: false
+        },
+        authActionHandoffExpiresAt: {
+            type: Date,
+            default: null,
+            select: false
+        },
+        authActionHandoffPanel: {
+            type: String,
+            enum: [null, "verify", "reset"],
+            default: null,
+            select: false
+        },
+        authActionTokenHash: {
+            type: String,
+            default: null,
+            select: false
+        },
 
         deletedAt: {
     type: Date,

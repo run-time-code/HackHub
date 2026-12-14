@@ -14,16 +14,16 @@ export function forgotPassword(payload) {
   return request("/auth/forgot-password", { body: payload });
 }
 
-export function resetPassword(token, payload) {
+export function resetPassword(handoff, payload) {
   return request("/auth/reset-password", {
-    body: { ...payload, token },
+    body: { ...payload, handoff },
   });
 }
 
-export function verifyEmail(token) {
+export function verifyEmail(handoff) {
   return request("/auth/verify-email", {
     method: "POST",
-    body: { token },
+    body: { handoff },
   });
 }
 
