@@ -78,6 +78,22 @@ security-audit/tools/venv/bin/python security-audit/manual_tests.py --write
 Until that run exists, no manual-suite claim beyond the historical baseline is
 supported.
 
+## Screenshot privacy evidence
+
+`screenshots/metadata-scan.json` is generated from the PNG files and relative
+`screenshots/index.json` by:
+
+```bash
+python security-audit/scan_screenshot_metadata.py
+```
+
+The metadata report records PNG validity, dimensions, metadata chunks and
+SHA-256 hashes. It does not inspect visible content. The separate
+`screenshots/privacy-review.json` records the manual visual review and must
+bind that review to the same image hashes. After replacing or recapturing any
+image, rerun the scanner and repeat the visual review before relying on that
+image as clean-PII evidence.
+
 ## Secret scan (SEC-02)
 
 Current working tree (tracked files, excluding ignored tools and `codeql-db`):

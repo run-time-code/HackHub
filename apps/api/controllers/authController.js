@@ -33,6 +33,15 @@ function logAuthFailure(operation, error) {
     );
 }
 
+function createAuthActionHandoff(user, panel, token) {
+    const handoff = crypto.randomBytes(32).toString("hex");
+    user.authActionHandoffHash = hashToken(handoff);
+    user.authActionHandoffExpiresAt = new Date(Date.now() + 15 * 60 * 1000);
+    user.authActionHandoffPanel = panel;
+    user.authActionTokenHash = hashToken(token);
+    return handoff;
+}
+
 function hasControlCharacters(value) {
     return [...value].some((character) => {
         const code = character.charCodeAt(0);
@@ -164,9 +173,11 @@ const register = async (req, res) => {
 
         // Send verification email
         try {
+            const handoff = createAuthActionHandoff(user, "verify", verificationToken);
+            await user.save();
             await sendVerificationEmail(
                 user.email,
-                verificationToken
+                handoff
             );
         } catch (emailError) {
             logAuthFailure("registration_verification_email", emailError);
@@ -202,28 +213,38 @@ const register = async (req, res) => {
 // ==============================
 const verifyEmail = async (req, res) => {
     try {
-        const { token } = req.query;
+        const { handoff, token } = req.body || {};
 
-        if (!token || typeof token !== "string") {
+        let query;
+        if (typeof handoff === "string" && handoff) {
+            query = {
+                authActionHandoffHash: hashToken(handoff),
+                authActionHandoffPanel: "verify",
+                authActionHandoffExpiresAt: { $gt: new Date() },
+                $expr: { $eq: ["$authActionTokenHash", "$emailVerificationTokenHash"] }
+            };
+        } else if (typeof token === "string" && token) {
+            query = {
+                emailVerificationTokenHash: hashToken(token),
+                emailVerificationTokenExpiresAt: { $gt: new Date() }
+            };
+        } else {
             return res.status(400).json({
-                message: "Verification token is required"
+                message: "Verification credential is required"
             });
         }
 
-        const tokenHash = hashToken(token);
-
         const user = await User.findOneAndUpdate(
-            {
-                emailVerificationTokenHash: tokenHash,
-                emailVerificationTokenExpiresAt: {
-                    $gt: new Date()
-                }
-            },
+            query,
             {
                 $set: {
                     emailVerified: true,
                     emailVerificationTokenHash: null,
-                    emailVerificationTokenExpiresAt: null
+                    emailVerificationTokenExpiresAt: null,
+                    authActionHandoffHash: null,
+                    authActionHandoffExpiresAt: null,
+                    authActionHandoffPanel: null,
+                    authActionTokenHash: null
                 }
             },
             {
@@ -307,9 +328,11 @@ const resendVerification = async (req, res) => {
         await user.save();
 
         try {
+            const handoff = createAuthActionHandoff(user, "verify", verificationToken);
+            await user.save();
             await sendVerificationEmail(
                 user.email,
-                verificationToken
+                handoff
             );
         } catch (emailError) {
             logAuthFailure("resend_verification_email", emailError);
@@ -822,9 +845,12 @@ const forgotPassword = async (req, res) => {
 
         await user.save();
 
+        const handoff = createAuthActionHandoff(user, "reset", resetToken);
+        await user.save();
+
         await sendPasswordResetEmail(
             user.email,
-            resetToken
+            handoff
         );
 
         return res.status(200).json({
@@ -851,22 +877,21 @@ const forgotPassword = async (req, res) => {
 
 const resetPassword = async (req, res) => {
     try {
-        const { token, password } = req.body || {};
+        const { handoff, token, password } = req.body || {};
 
         // Validate required fields
-        if (!token || !password) {
+        if ((!handoff && !token) || !password) {
             return res.status(400).json({
-                message: "Token and password are required"
+                message: "Reset credential and password are required"
             });
         }
 
         // Validate input types
-        if (
-            typeof token !== "string" ||
-            typeof password !== "string"
-        ) {
+        if (typeof password !== "string" ||
+            (handoff && typeof handoff !== "string") ||
+            (token && typeof token !== "string")) {
             return res.status(400).json({
-                message: "Token and password must be strings"
+                message: "Reset credential and password must be strings"
             });
         }
 
@@ -886,25 +911,35 @@ const resetPassword = async (req, res) => {
         }
 
         // Hash the supplied reset token and new password
-        const tokenHash = hashToken(token);
         const hashedPassword = await bcrypt.hash(password, 10);
 
         // Atomically update the password and consume the token.
         // Only one request can successfully use a reset token.
+        const query = typeof handoff === "string"
+            ? {
+                authActionHandoffHash: hashToken(handoff),
+                authActionHandoffPanel: "reset",
+                authActionHandoffExpiresAt: { $gt: new Date() },
+                $expr: { $eq: ["$authActionTokenHash", "$passwordResetTokenHash"] }
+            }
+            : {
+                passwordResetTokenHash: hashToken(token),
+                passwordResetTokenExpiresAt: { $gt: new Date() }
+            };
+
         const user = await User.findOneAndUpdate(
-            {
-                passwordResetTokenHash: tokenHash,
-                passwordResetTokenExpiresAt: {
-                    $gt: new Date()
-                }
-            },
+            query,
             {
                 $set: {
                     password: hashedPassword,
                     passwordResetTokenHash: null,
                     passwordResetTokenExpiresAt: null,
                     refreshTokenHash: null,
-                    refreshTokenExpiresAt: null
+                    refreshTokenExpiresAt: null,
+                    authActionHandoffHash: null,
+                    authActionHandoffExpiresAt: null,
+                    authActionHandoffPanel: null,
+                    authActionTokenHash: null
                 },
                 $inc: {
                     tokenVersion: 1

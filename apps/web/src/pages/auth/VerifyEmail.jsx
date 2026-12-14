@@ -1,24 +1,29 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams, Link } from "react-router-dom";
 import { verifyEmail } from "../../lib/api/auth";
+import { clearAuthLinkToken, getAuthLinkToken } from "../../lib/authLinkToken";
 
 export default function VerifyEmail() {
   const [searchParams] = useSearchParams();
-  const token = searchParams.get("token");
+  const [token] = useState(() => getAuthLinkToken("verify"));
   const pending = searchParams.get("pending");
 
   const [verification, setVerification] = useState(null);
+  const verificationRequest = useRef(null);
   const status = !token ? (pending ? "pending" : "error") :
     verification?.token === token ? verification.status : "verifying";
 
   useEffect(() => {
     if (!token) return undefined;
+    verificationRequest.current ||= verifyEmail(token);
     let isCurrent = true;
-    verifyEmail(token)
+    verificationRequest.current
       .then(() => {
+        clearAuthLinkToken(token);
         if (isCurrent) setVerification({ token, status: "success", error: null });
       })
       .catch((error) => {
+        clearAuthLinkToken(token);
         if (isCurrent) setVerification({ token, status: "error", error: error.message });
       });
     return () => { isCurrent = false; };

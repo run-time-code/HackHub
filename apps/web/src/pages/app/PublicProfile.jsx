@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
+import { safeExternalUrl } from "../../lib/urlSafety";
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -216,10 +217,12 @@ export default function PublicProfile() {
               <div className="profile-links" style={{ marginTop: 22 }}>
                 {links.map((link) => {
                   const Icon = LINK_ICONS[link.icon] || Globe;
+                  const safeUrl = safeExternalUrl(link.value);
+                  if (!safeUrl) return null;
                   return (
                     <a
                       className="profile-link"
-                      href={link.value}
+                      href={safeUrl}
                       key={link.key}
                       target="_blank"
                       rel="noreferrer"
@@ -239,14 +242,16 @@ export default function PublicProfile() {
             </h2>
             {profile.pastHackathons?.length ? (
               <div>
-                {profile.pastHackathons.map((entry, index) => (
+                {profile.pastHackathons.map((entry, index) => {
+                  const safeProjectUrl = safeExternalUrl(entry.projectUrl);
+                  return (
                   <div className="history-item" key={`${entry.name}-${index}`}>
                     <span className="history-item__year">{entry.year || "Some year"}</span>
                     <h3 className="history-item__title">{entry.name || "An unnamed build"}</h3>
-                    {entry.projectUrl && (
+                    {safeProjectUrl && (
                       <a
                         className="history-item__link"
-                        href={entry.projectUrl}
+                        href={safeProjectUrl}
                         target="_blank"
                         rel="noreferrer"
                       >
@@ -254,7 +259,8 @@ export default function PublicProfile() {
                       </a>
                     )}
                   </div>
-                ))}
+                  );
+                })}
               </div>
             ) : (
               <p className="profile-bio profile-bio--empty">

@@ -48,6 +48,27 @@ describe('auth routes mounted on the src entrypoint', () => {
     assert.ok(res.headers.get('set-cookie')?.includes('psifi.x-csrf-token'));
   });
 
+  it('serves opaque-handoff pages for API-only email links', async () => {
+    const verification = await fetch(`${base}/auth/verify-email`);
+    const verificationHtml = await verification.text();
+    assert.equal(verification.status, 200);
+    assert.equal(verification.headers.get('cache-control'), 'no-store');
+    assert.equal(verification.headers.get('referrer-policy'), 'no-referrer');
+    assert.match(verificationHtml, /auth-handoff\.js/);
+    assert.doesNotMatch(verificationHtml, /<script[^>]*>[^<]/i);
+
+    const reset = await fetch(`${base}/auth/reset-password`);
+    assert.equal(reset.status, 200);
+    assert.match(await reset.text(), /name="confirmPassword"/);
+
+    const client = await fetch(`${base}/auth/auth-handoff.js`);
+    const clientSource = await client.text();
+    assert.equal(client.status, 200);
+    assert.match(clientSource, /url\.hash/);
+    assert.match(clientSource, /url\.searchParams\.get\("handoff"\)/);
+    assert.match(clientSource, /history\.replaceState/);
+  });
+
   it('GET /auth/me restores the session from a signed access token', async () => {
     const user = await User.create({
       name: 'Session User',

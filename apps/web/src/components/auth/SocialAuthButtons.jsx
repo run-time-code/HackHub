@@ -1,3 +1,5 @@
+import { safeOAuthApiUrl } from "../../lib/authNavigation";
+
 const BASE_URL = import.meta.env.VITE_API_BASE_URL ||
   import.meta.env.VITE_API_URL ||
   "http://localhost:5000/api";
@@ -11,10 +13,9 @@ const PROVIDERS = [
 // on this request, the browser leaves for Google/GitHub, and the callback
 // redirects back to the SPA where the session is picked up from cookies.
 function startOAuth(provider) {
-  if (!["google", "github"].includes(provider)) {
-    throw new Error("Unsupported sign-in provider.");
-  }
-  window.location.assign(`${BASE_URL}/auth/${provider}`);
+  const safeUrl = safeOAuthApiUrl(BASE_URL, provider);
+  if (!safeUrl) throw new Error("Social sign-in is unavailable.");
+  window.location.assign(safeUrl);
 }
 
 function GoogleMark() {
