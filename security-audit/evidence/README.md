@@ -80,16 +80,17 @@ supported.
 
 ## Screenshot privacy evidence
 
-`screenshots/privacy-review.json` is generated from the PNG files and relative
+`screenshots/metadata-scan.json` is generated from the PNG files and relative
 `screenshots/index.json` by:
 
 ```bash
 python security-audit/scan_screenshot_metadata.py
 ```
 
-The report records PNG validity, dimensions, metadata chunks and SHA-256
-hashes. The current images were also visually reviewed, with the result tied
-to those hashes in `visualContentReview`. After replacing or recapturing any
+The metadata report records PNG validity, dimensions, metadata chunks and
+SHA-256 hashes. It does not inspect visible content. The separate
+`screenshots/privacy-review.json` records the manual visual review and must
+bind that review to the same image hashes. After replacing or recapturing any
 image, rerun the scanner and repeat the visual review before relying on that
 image as clean-PII evidence.
 

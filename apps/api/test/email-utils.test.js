@@ -21,7 +21,11 @@ describe("email authentication links", () => {
       const url = new URL(link);
       assert.equal(url.searchParams.get("panel"), panel);
       assert.equal(url.searchParams.has("token"), false);
-      assert.equal(url.searchParams.get("handoff"), `${panel === "verify" ? "verify" : "reset"}-secret`);
+      assert.equal(url.searchParams.has("handoff"), false);
+      assert.equal(
+        new URLSearchParams(url.hash.slice(1)).get("handoff"),
+        `${panel === "verify" ? "verify" : "reset"}-secret`,
+      );
     }
   });
 
@@ -31,8 +35,8 @@ describe("email authentication links", () => {
 
     const url = new URL(buildVerificationUrl("verify-secret"));
     assert.equal(url.pathname, "/api/auth/verify-email");
-    assert.equal(url.searchParams.get("handoff"), "verify-secret");
-    assert.equal(url.hash, "");
+    assert.equal(url.searchParams.has("handoff"), false);
+    assert.equal(new URLSearchParams(url.hash.slice(1)).get("handoff"), "verify-secret");
   });
 
   it("restores the environment after its test cases", () => {
