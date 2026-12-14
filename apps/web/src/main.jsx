@@ -4,6 +4,9 @@ import * as Sentry from '@sentry/react'
 import './index.css'
 import App from './App.jsx'
 import { DEMO_MODE } from './lib/demo'
+import { captureAuthLinkToken } from './lib/authLinkToken'
+
+captureAuthLinkToken()
 
 if (import.meta.env.VITE_SENTRY_DSN) {
   Sentry.init({

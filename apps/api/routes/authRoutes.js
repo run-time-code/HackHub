@@ -1,4 +1,5 @@
 const express = require("express");
+const path = require("node:path");
 const passport = require("passport");
 
 const {
@@ -170,6 +171,60 @@ router.post(
 );
 
 // Email verification
+router.get("/verify-email", (_req, res) => {
+    res.set("Cache-Control", "no-store");
+    res.set("Referrer-Policy", "no-referrer");
+    res.type("html").send(`<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <title>Verify your HackHub email</title>
+  </head>
+  <body data-auth-flow="verify">
+    <main>
+      <h1>Verify your email</h1>
+      <p id="auth-status" role="status">Verifying your email...</p>
+    </main>
+    <script src="/api/auth/auth-handoff.js" defer></script>
+  </body>
+</html>`);
+});
+
+router.get("/reset-password", (_req, res) => {
+    res.set("Cache-Control", "no-store");
+    res.set("Referrer-Policy", "no-referrer");
+    res.type("html").send(`<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <title>Reset your HackHub password</title>
+  </head>
+  <body data-auth-flow="reset">
+    <main>
+      <h1>Choose a new password</h1>
+      <p id="auth-status" role="status">Enter and confirm your new password.</p>
+      <form id="reset-password-form">
+        <label for="new-password">New password</label>
+        <input id="new-password" name="password" type="password" minlength="8" autocomplete="new-password" required>
+        <label for="confirm-password">Confirm new password</label>
+        <input id="confirm-password" name="confirmPassword" type="password" minlength="8" autocomplete="new-password" required>
+        <button type="submit">Update password</button>
+      </form>
+    </main>
+    <script src="/api/auth/auth-handoff.js" defer></script>
+  </body>
+</html>`);
+});
+
+router.get("/auth-handoff.js", (req, res) => {
+    res.set("Cache-Control", "no-store");
+    res.sendFile(path.join(__dirname, "../public/auth-handoff.js"));
+});
+
 router.post(
     "/verify-email",
     doubleCsrfProtection,
