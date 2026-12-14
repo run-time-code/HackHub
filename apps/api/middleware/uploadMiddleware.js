@@ -3,7 +3,7 @@ const multer = require("multer");
 const storage = multer.memoryStorage();
 
 const validateImageMagicBytes = (file) => {
-    if (!file || !Buffer.isBuffer(file.buffer) || file.buffer.length < 12) {
+    if (!file || !Buffer.isBuffer(file.buffer) || file.buffer.length === 0) {
         return false;
     }
 

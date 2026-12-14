@@ -6,23 +6,46 @@ const logger = require('../utils/logger');
 // Any controller/service can call next(err) with err.status / err.code.
 function errorHandler(err, req, res, _next) {
   const status = Number(err.status || err.statusCode || 500);
-  const code = status >= 500 ? 'INTERNAL_ERROR' : err.code || 'REQUEST_ERROR';
+  const safeStatus = [400, 403, 413, 404, 500].includes(status) ? status : 500;
+  const codeByStatus = {
+    400: 'BAD_REQUEST',
+    403: 'FORBIDDEN',
+    404: 'NOT_FOUND',
+    413: 'PAYLOAD_TOO_LARGE',
+    500: 'INTERNAL_ERROR',
+  };
+  const code = safeStatus === 500
+    ? 'INTERNAL_ERROR'
+    : (typeof err.code === 'string' ? err.code : codeByStatus[safeStatus]);
+  const messageByStatus = {
+    400: 'Request is invalid',
+    403: 'Request is forbidden',
+    404: 'Resource not found',
+    413: 'Request payload is too large',
+    500: 'Something went wrong',
+  };
 
   logger.error(
     {
       requestId: req.id,
-      status,
+      status: safeStatus,
       code,
       errorType: err.name || 'Error',
     },
     'request failed'
   );
 
-  res.status(status).json({
+  res.status(safeStatus).json({
     success: false,
     error: {
       code,
-      message: status >= 500 ? 'Something went wrong' : err.message || 'Something went wrong',
+      message: safeStatus === 500
+        ? messageByStatus[safeStatus]
+        : (typeof err.message === 'string'
+            && err.message.length <= 300
+            && !/(mongodb|mongoose|bson|cast to|internal|stack|app[/]s|src[/])/i.test(err.message)
+          ? err.message
+          : messageByStatus[safeStatus]),
     },
     requestId: req.id,
   });

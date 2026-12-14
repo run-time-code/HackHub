@@ -30,10 +30,14 @@ function secrets() {
   );
 }
 
-async function requireAuth(req, _res, next) {
+async function requireAuth(req, res, next) {
   const token = extractToken(req);
   if (!token) {
-    return next({ status: 401, code: 'UNAUTHENTICATED', message: 'Authentication required' });
+    return res.status(401).json({
+      success: false,
+      error: { code: 'UNAUTHENTICATED', message: 'Authentication required' },
+      requestId: req.id,
+    });
   }
   let payload;
   for (const secret of secrets()) {
@@ -45,24 +49,44 @@ async function requireAuth(req, _res, next) {
     }
   }
   if (!payload) {
-    return next({ status: 401, code: 'UNAUTHENTICATED', message: 'Invalid or expired token' });
+    return res.status(401).json({
+      success: false,
+      error: { code: 'UNAUTHENTICATED', message: 'Invalid or expired token' },
+      requestId: req.id,
+    });
   }
 
   const id = String(payload.id || payload.sub || '');
   if (!mongoose.Types.ObjectId.isValid(id)) {
-    return next({ status: 401, code: 'UNAUTHENTICATED', message: 'Invalid or expired token' });
+    return res.status(401).json({
+      success: false,
+      error: { code: 'UNAUTHENTICATED', message: 'Invalid or expired token' },
+      requestId: req.id,
+    });
   }
 
   try {
     const user = await User.findById(id).select('_id email role tokenVersion deletedAt banned');
     if (!user || user.deletedAt) {
-      return next({ status: 401, code: 'UNAUTHENTICATED', message: 'Account not found or deactivated' });
+      return res.status(401).json({
+        success: false,
+        error: { code: 'UNAUTHENTICATED', message: 'Account not found or deactivated' },
+        requestId: req.id,
+      });
     }
     if (user.banned) {
-      return next({ status: 403, code: 'FORBIDDEN', message: 'Your account has been banned' });
+      return res.status(403).json({
+        success: false,
+        error: { code: 'FORBIDDEN', message: 'Your account has been banned' },
+        requestId: req.id,
+      });
     }
     if ((payload.tokenVersion ?? 0) !== (user.tokenVersion ?? 0)) {
-      return next({ status: 401, code: 'UNAUTHENTICATED', message: 'Session revoked. Please log in again.' });
+      return res.status(401).json({
+        success: false,
+        error: { code: 'UNAUTHENTICATED', message: 'Session revoked. Please log in again.' },
+        requestId: req.id,
+      });
     }
     req.user = {
       id: String(user._id),

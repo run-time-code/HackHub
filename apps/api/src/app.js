@@ -93,7 +93,7 @@ function createApp() {
   );
 
   app.use(
-    cookieParser(process.env.COOKIE_SECRET || config.jwtSecret)
+    cookieParser(config.cookieSecret || (config.isDev ? config.jwtSecret : ''))
   );
 
   app.use(express.json({ limit: '100kb' }));

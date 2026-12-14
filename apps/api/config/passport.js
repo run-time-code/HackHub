@@ -2,6 +2,25 @@ const passport = require("passport");
 const GoogleStrategy = require("passport-google-oauth20").Strategy;
 const GitHubStrategy = require("passport-github2").Strategy;
 
+function allowedCallbackUrl(provider) {
+    const upper = provider.toUpperCase();
+    const configured = process.env[`${upper}_CALLBACK_URL`];
+    const apiBaseUrl = process.env.API_BASE_URL || "http://localhost:5000";
+    const callbackUrl = configured ||
+        `${apiBaseUrl.replace(/\/$/, "")}/api/auth/${provider}/callback`;
+    try {
+        const callbackOrigin = new URL(callbackUrl).origin;
+        const apiOrigin = new URL(apiBaseUrl).origin;
+        if (callbackOrigin !== apiOrigin) {
+            throw new Error(`${upper}_CALLBACK_URL must use the API origin`);
+        }
+    } catch (error) {
+        if (error?.message?.includes("CALLBACK_URL")) throw error;
+        throw new Error(`${upper}_CALLBACK_URL is invalid`);
+    }
+    return callbackUrl;
+}
+
 // passport-oauth2 throws during construction when clientID is missing,
 // which would crash the whole process in environments that have not
 // configured social login (local dev, CI). Register a placeholder strategy
@@ -23,7 +42,7 @@ if (
             {
                 clientID: process.env.GOOGLE_CLIENT_ID,
                 clientSecret: process.env.GOOGLE_CLIENT_SECRET,
-                callbackURL: process.env.GOOGLE_CALLBACK_URL,
+                callbackURL: allowedCallbackUrl("google"),
                 scope: ["profile", "email"]
             },
             (accessToken, refreshToken, profile, done) => {
@@ -52,7 +71,7 @@ if (
             {
                 clientID: process.env.GITHUB_CLIENT_ID,
                 clientSecret: process.env.GITHUB_CLIENT_SECRET,
-                callbackURL: process.env.GITHUB_CALLBACK_URL,
+                callbackURL: allowedCallbackUrl("github"),
                 scope: ["user:email"]
             },
             async (accessToken, refreshToken, profile, done) => {

@@ -107,7 +107,7 @@ async function start() {
   startBackgroundJobs();
 
   const app = createApp();
-  server = app.listen(config.port, () => {
+  server = app.listen(config.port, config.isProd || config.isStaging ? '0.0.0.0' : '127.0.0.1', () => {
     logger.info({ port: config.port, env: config.env }, 'hackhub-api listening');
   });
 }

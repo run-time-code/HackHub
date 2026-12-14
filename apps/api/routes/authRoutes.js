@@ -97,6 +97,19 @@ router.get(
     }),
     completeOAuthLogin
 );
+router.get(
+    "/google/link",
+    requireAuth,
+    oauthStartLimiter,
+    issueOAuthState,
+    requireOAuthConfig("google"),
+    (req, res, next) =>
+        passport.authenticate("google", {
+            scope: ["profile", "email"],
+            session: false,
+            state: req.oauthState
+        })(req, res, next)
+);
 
 // GitHub OAuth
 router.get(
@@ -121,6 +134,19 @@ router.get(
         failureRedirect: "/api/auth/oauth-failed"
     }),
     completeOAuthLogin
+);
+router.get(
+    "/github/link",
+    requireAuth,
+    oauthStartLimiter,
+    issueOAuthState,
+    requireOAuthConfig("github"),
+    (req, res, next) =>
+        passport.authenticate("github", {
+            scope: ["user:email"],
+            session: false,
+            state: req.oauthState
+        })(req, res, next)
 );
 
 // OAuth failure
