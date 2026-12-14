@@ -140,7 +140,7 @@ Same variable names in every environment — only the values change.
 |---|---|---|---|
 | `NODE_ENV` | `development` | `staging` | `production` |
 | `PORT` | `5000` | set by host (Render/Railway) | set by host |
-| `MONGODB_URI` | `mongodb://localhost:27017/hackhub` (compose: `mongodb://mongo:27017/hackhub`) | Atlas staging cluster | Atlas live cluster |
+| `MONGODB_URI` | authenticated local URI (Compose sets the scoped app URI) | Atlas staging app user | Atlas live app user |
 | `JWT_SECRET` | dev value only | secret store | secret store (required, must differ from `change_me`) |
 | `ACCESS_TOKEN_SECRET` | dev value only | secret store | secret store |
 | `CSRF_SECRET` | dev value only | secret store | secret store |
@@ -166,12 +166,23 @@ Local stack (API with live reload + MongoDB):
 
 ```sh
 cp apps/api/.env.example apps/api/.env   # first time only
-docker compose -f apps/api/docker-compose.yml up --build
+cp apps/api/.env.mongo.example apps/api/.env.mongo
+# Set distinct random MONGO_APP_PASSWORD and MONGO_INITDB_ROOT_PASSWORD values.
+docker compose --env-file apps/api/.env -f apps/api/docker-compose.yml up --build
 ```
 
-This starts `api` (http://localhost:5000) and `mongo` (localhost:27017)
-with the source mounted for nodemon reload. `Ctrl+C` stops; data survives in
-the `mongo-data` volume (`docker compose down -v` wipes it).
+This starts `api` (http://localhost:5000) and an authenticated MongoDB bound
+only to `127.0.0.1:27017`. The API uses the `hackhub_app` user with `readWrite`
+on the `hackhub` database; the root credential is kept in `.env.mongo` and is
+not passed to the API. Generate separate hex passwords with
+`node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`;
+`MONGO_APP_PASSWORD` must be 64 lowercase hex characters.
+MongoDB initialization creates the application user only for a new data
+volume. Existing volumes need a controlled user migration; do not delete the
+volume to make initialization run unless its data is confirmed disposable.
+`Ctrl+C` stops the services; data survives in the `mongo-data` volume.
+See [docs/db-security-operations.md](docs/db-security-operations.md) for
+rotation, restore, retention and remaining production-verification steps.
 
 ### Scripts
 

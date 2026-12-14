@@ -70,7 +70,7 @@ const recommendationPreferencesSchema = z.object({
             .refine(value => !hasControlCharacters(value))
     ).max(10).optional(),
     preferredMode: z.enum(["online", "offline", "hybrid"]).optional()
-}).passthrough();
+}).strict();
 
 const updateProfileSchema = z.object({
     name: z.string().trim().min(1).max(100).optional(),

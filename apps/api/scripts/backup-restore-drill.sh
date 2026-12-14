@@ -14,12 +14,28 @@ if [[ "$MONGODB_URI" == "$RESTORE_MONGODB_URI" ]]; then
   exit 1
 fi
 
+uri_endpoint() {
+  local uri="$1"
+  local scheme="${uri%%://*}"
+  local rest="${uri#*://}"
+  local authority="${rest%%/*}"
+  local endpoint="${authority##*@}"
+  endpoint="${endpoint%%\?*}"
+  printf '%s://%s' "$scheme" "$endpoint"
+}
+
+if [[ "$(uri_endpoint "$MONGODB_URI")" == "$(uri_endpoint "$RESTORE_MONGODB_URI")" ]]; then
+  echo "Refusing restore: source and restore must use separate MongoDB endpoints." >&2
+  exit 1
+fi
+
 for command in mongodump mongorestore mongosh sha256sum; do
   command -v "$command" >/dev/null || { echo "Missing required command: $command" >&2; exit 1; }
 done
 
 backup_dir="${BACKUP_DIR:-/tmp/hackhub-backups}"
 mkdir -p "$backup_dir"
+chmod 700 "$backup_dir"
 archive="$backup_dir/hackhub-$(date -u +%Y%m%dT%H%M%SZ).archive.gz"
 source_db="$(mongosh "$MONGODB_URI" --quiet --eval 'db.getName()')"
 restore_db="$(mongosh "$RESTORE_MONGODB_URI" --quiet --eval 'db.getName()')"
@@ -59,7 +75,8 @@ inventory() {
 
 before="$(inventory "$MONGODB_URI")"
 mongodump --uri="$MONGODB_URI" --archive="$archive" --gzip
-sha256sum "$archive"
+chmod 600 "$archive"
+archive_sha="$(sha256sum "$archive" | awk '{print $1}')"
 mongorestore --uri="$(host_uri "$RESTORE_MONGODB_URI")" --archive="$archive" --gzip --drop \
   --nsFrom="${source_db}.*" --nsTo="${restore_db}.*"
 after="$(inventory "$RESTORE_MONGODB_URI")"
@@ -71,4 +88,21 @@ if [[ "$before" != "$after" ]]; then
   exit 1
 fi
 
-echo "Backup and isolated restore verified: $archive"
+evidence_dir="$backup_dir/evidence"
+mkdir -p "$evidence_dir"
+chmod 700 "$evidence_dir"
+evidence="$evidence_dir/$(basename "$archive" .archive.gz)-manifest.txt"
+printf 'completed_at=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$evidence"
+printf 'source_endpoint=%s\n' "$(uri_endpoint "$MONGODB_URI")" >> "$evidence"
+printf 'restore_endpoint=%s\n' "$(uri_endpoint "$RESTORE_MONGODB_URI")" >> "$evidence"
+printf 'source_database=%s\n' "$source_db" >> "$evidence"
+printf 'restore_database=%s\n' "$restore_db" >> "$evidence"
+printf 'archive_sha256=%s\n' "$archive_sha" >> "$evidence"
+printf 'source_inventory=%s\n' "$before" >> "$evidence"
+printf 'restore_inventory=%s\n' "$after" >> "$evidence"
+printf 'result=verified\n' >> "$evidence"
+chmod 600 "$evidence"
+
+echo "Backup and isolated restore verified"
+echo "Archive SHA-256: $archive_sha"
+echo "Evidence manifest: $evidence"
