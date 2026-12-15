@@ -46,6 +46,8 @@ The source of truth for implementation is split between this folder (intent) and
    fast, interruptible, and fully disabled under `prefers-reduced-motion`.
 5. **Calm trust.** Privacy, consent, destructive actions and legal content are
    explicit, reversible where possible, and written in plain language.
+   Sponsored recommendations are clearly labeled, separate from organic
+   results, and available only after explicit opt-in.
 
 ## Experience map
 
@@ -59,13 +61,13 @@ Public
 
 Authenticated (App shell)
   /dashboard            Personal build log
-  /discover             Hackathon discovery
+  /discover             Hackathon discovery and recommendations
   /teammates            Teammate finder with match %
   /teams                Team hub (mine + browse)
   /teams/:id            Team detail + leader controls
   /requests             Incoming / outgoing handshakes
   /profile              Builder card editor
-  /settings             Account, privacy, data
+  /settings             Account, privacy, data and sponsored-recommendation opt-in
   /calendar             Deadlines
 
 Utility

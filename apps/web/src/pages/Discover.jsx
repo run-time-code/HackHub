@@ -103,6 +103,7 @@ function DiscoveryPage() {
   const [facets, setFacets] = useState({ domains: [], skills: [], modes: [], sources: [] });
   const [facetsError, setFacetsError] = useState("");
   const [recommendations, setRecommendations] = useState([]);
+  const [sponsoredRecommendations, setSponsoredRecommendations] = useState([]);
   const [recommendationsError, setRecommendationsError] = useState("");
   const [recommendationsVersion, setRecommendationsVersion] = useState(0);
   const [comparison, setComparison] = useState([]);
@@ -112,6 +113,10 @@ function DiscoveryPage() {
   const uniqueRecommendations = useMemo(
     () => uniqueHackathons(recommendations).filter((item) => !listedIds.has(idFor(item))),
     [recommendations, listedIds]
+  );
+  const uniqueSponsoredRecommendations = useMemo(
+    () => uniqueHackathons(sponsoredRecommendations).filter((item) => !listedIds.has(idFor(item))),
+    [sponsoredRecommendations, listedIds]
   );
 
   useEffect(() => {
@@ -168,6 +173,7 @@ function DiscoveryPage() {
       .then((result) => {
         if (isCurrent) {
           setRecommendations(result.items);
+          setSponsoredRecommendations(result.sponsoredItems);
           setRecommendationsError("");
         }
       })
@@ -285,6 +291,35 @@ function DiscoveryPage() {
           <p className="rounded-xl border border-dashed border-slate-300 p-4 text-sm text-slate-600">No active listings to recommend yet. Add interests and skills to your profile to personalize future suggestions.</p>
         )}
       </section>
+
+      {uniqueSponsoredRecommendations.length > 0 && (
+        <section aria-labelledby="sponsored-recommendations-title" className="space-y-4">
+          <div>
+            <p className="field-label">SPONSORED</p>
+            <h2 id="sponsored-recommendations-title" className="mt-1 text-xl font-semibold text-slate-950">Sponsored for you</h2>
+            <p className="mt-1 text-sm text-slate-600">
+              Ranked using your skills, interests, and preferred event format. Your
+              profile details are not sent to sponsors.
+            </p>
+          </div>
+          <div className="event-board grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {uniqueSponsoredRecommendations.slice(0, 3).map((hackathon) => {
+              const id = idFor(hackathon);
+              return (
+                <HackathonCard
+                  key={`sponsored-${id}`}
+                  hackathon={hackathon}
+                  onSave={handleSave}
+                  isSaving={busyId === id}
+                  isSaved={savedIds.includes(id)}
+                  onCompare={toggleComparison}
+                  isCompared={comparison.some((item) => idFor(item) === id)}
+                />
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       <form onSubmit={submitFilters} className="discovery-filters grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 xl:grid-cols-4">
         <div>

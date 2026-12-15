@@ -6,6 +6,16 @@ current release status.** The current test plan is in
 [`../test-cases/`](../test-cases/), and the latest release assessment is in
 [`../releases/`](../releases/).
 
+## Current feature context (added 2026-12-02)
+
+HackHub now includes organic and consent-gated sponsored recommendations,
+typed recommendation preferences, and the existing `student`/`admin` access
+roles. Current architecture and API details are in
+[`../../ARCHITECTURE.md`](../../ARCHITECTURE.md) and
+[`../../API_SPEC.md`](../../API_SPEC.md); the preliminary India commercial-use
+review is in [`../../privacy-commercial-use-india.md`](../../privacy-commercial-use-india.md).
+These later changes do not update or replace any historical QA evidence below.
+
 The original folders were organised by delivery week. On 2026-11-01 they were
 replaced by purpose-based folders. The tables below map the old locations to
 the current documents and to the archived copies.

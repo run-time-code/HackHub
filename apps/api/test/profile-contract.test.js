@@ -117,6 +117,7 @@ describe('profile contract', () => {
       'name',
       'pastHackathons',
       'preferences',
+      'promotionConsent',
       'role',
       'skillProficiency',
       'skills',
@@ -130,6 +131,66 @@ describe('profile contract', () => {
     assert.equal(body.user.year, '');
     assert.equal(body.user.password, undefined);
     assert.equal(body.user.refreshTokenHash, undefined);
+    assert.equal(body.user.role, 'student');
+    assert.deepEqual(body.user.promotionConsent, {
+      enabled: false,
+      grantedAt: null,
+      withdrawnAt: null,
+      noticeVersion: null,
+    });
+  });
+
+  it('enforces typed recommendation preferences on the user model', async () => {
+    const invalidPreferences = [
+      { preferredMode: 'onsite' },
+      { interests: Array.from({ length: 11 }, (_, index) => `interest-${index}`) },
+      { interests: ['unsafe\u0001interest'] },
+    ];
+
+    for (const preferences of invalidPreferences) {
+      const candidate = new User({
+        name: 'Invalid Preferences',
+        email: 'invalid-preferences@test.com',
+        preferences,
+      });
+      await assert.rejects(candidate.validate(), mongoose.Error.ValidationError);
+    }
+
+    const strictPreferences = new User({
+      name: 'Strict Preferences',
+      email: 'strict-preferences@test.com',
+      preferences: { interests: ['AI'], isAdmin: true },
+    });
+    assert.equal(strictPreferences.preferences.isAdmin, undefined);
+    const arbitraryKey = await put('/users/me', {
+      preferences: { interests: ['AI'], arbitraryStoredKey: 'unexpected' },
+    });
+    assert.equal(arbitraryKey.res.status, 400);
+    assert.equal(
+      (await User.findById(user._id)).preferences.arbitraryStoredKey,
+      undefined
+    );
+  });
+
+  it('records and withdraws explicit consent for sponsored recommendations', async () => {
+    const invalid = await put('/users/me/promotion-consent', { enabled: 'true' });
+    assert.equal(invalid.res.status, 400);
+
+    const enabled = await put('/users/me/promotion-consent', { enabled: true });
+    assert.equal(enabled.res.status, 200);
+    assert.equal(enabled.body.consent.enabled, true);
+    assert.ok(enabled.body.consent.grantedAt);
+    assert.equal(enabled.body.consent.noticeVersion, 'v1');
+
+    const withdrawn = await put('/users/me/promotion-consent', { enabled: false });
+    assert.equal(withdrawn.res.status, 200);
+    assert.equal(withdrawn.body.consent.enabled, false);
+    assert.ok(withdrawn.body.consent.withdrawnAt);
+    assert.ok(withdrawn.body.consent.grantedAt);
+
+    const persisted = await get('/users/me');
+    assert.equal(persisted.body.user.promotionConsent.enabled, false);
+    assert.ok(persisted.body.user.promotionConsent.withdrawnAt);
   });
 
   it('PUT /users/me persists every profile field and returns the full shape', async () => {
@@ -233,6 +294,26 @@ describe('profile contract', () => {
     });
     assert.equal(badLevel.res.status, 400);
 
+    const invalidMode = await put('/users/me', {
+      preferences: { preferredMode: 'onsite' },
+    });
+    assert.equal(invalidMode.res.status, 400);
+
+    for (const interests of [
+      [''],
+      Array.from({ length: 11 }, (_, index) => `interest-${index}`),
+      ['unsafe\u0001interest'],
+    ]) {
+      const invalidInterest = await put('/users/me', {
+        preferences: { interests },
+      });
+      assert.equal(invalidInterest.res.status, 400);
+    }
+
+    const selfPromotion = await put('/users/me', { role: 'admin' });
+    assert.equal(selfPromotion.res.status, 400);
+    assert.equal((await User.findById(user._id)).role, 'student');
+
     const empty = await put('/users/me', {});
     assert.equal(empty.res.status, 400);
   });
@@ -262,7 +343,13 @@ describe('profile contract', () => {
     cloudinary.config({ cloud_name: '', api_key: '', api_secret: '' });
     try {
       const form = new FormData();
-      form.append('avatar', new Blob(['image'], { type: 'image/png' }), 'avatar.png');
+      form.append(
+        'avatar',
+        new Blob([
+          new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+        ], { type: 'image/png' }),
+        'avatar.png'
+      );
       const res = await fetch(`${base}/users/avatar`, {
         method: 'PUT',
         headers: {
@@ -277,6 +364,23 @@ describe('profile contract', () => {
     } finally {
       cloudinary.config(previousConfig);
     }
+  });
+
+  it('rejects spoofed avatar MIME types before contacting storage', async () => {
+    const form = new FormData();
+    form.append('avatar', new Blob(['not an image'], { type: 'image/png' }), 'avatar.png');
+    const res = await fetch(`${base}/users/avatar`, {
+      method: 'PUT',
+      headers: {
+        authorization: `Bearer ${token}`,
+        'x-csrf-token': csrf.token,
+        cookie: csrf.cookie,
+      },
+      body: form,
+    });
+
+    assert.equal(res.status, 400);
+    assert.match((await res.json()).message, /valid JPEG, PNG, or WebP/);
   });
 
   it('GET /users/public/:id never exposes private profile fields', async () => {

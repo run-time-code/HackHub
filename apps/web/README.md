@@ -53,19 +53,22 @@ for a guided tour and demo limitations.
 | `/auth?panel=…` | Auth | Login, registration, password reset, verification |
 | `/onboarding` | Standalone | Four-step first-run field notes |
 | `/dashboard` | App shell | Crews, next deadline, suggested people, pending requests |
+| `/discover` | App shell | Hackathon search and organic recommendations; sponsored results are separately labeled and require opt-in |
+| `/calendar` | App shell | Hackathon deadlines |
 | `/teammates` | App shell | Opt-in finder, skill/interest filters, invitations |
 | `/teams` | App shell | My teams and open team discovery |
 | `/teams/:id` | App shell | Team detail, seats, members, leader controls |
 | `/requests` | App shell | Incoming, outgoing and history |
 | `/profile` | App shell | Builder-card editor with live public preview |
+| `/settings` | App shell | Account/privacy controls, including sponsored-recommendation consent |
 | `/u/:id` | Public or app shell | Shareable public builder card |
 | `/faq`, `/contact` | Public | Help and support |
 | `/legal/terms`, `/legal/privacy`, `/legal/cookies`, `/legal/community` | Public | Legal and trust |
 | `/app?section=…` | Legacy | Previous workspace, retained during migration |
 
 Anonymous `/u/:id` visits use the public layout; signed-in visits use the app
-shell so the viewer keeps their navigation. `/login`, `/register`, `/discover`,
-`/calendar` and `/settings` redirect into their canonical routes.
+shell so the viewer keeps their navigation. `/login` and `/register` redirect
+into the canonical auth route.
 
 ## Architecture notes
 
@@ -79,6 +82,9 @@ shell so the viewer keeps their navigation. `/login`, `/register`, `/discover`,
   explicit demo mode.
 - Consent lives in `localStorage` under `hackhub:consent:v1`; analytics are not
   initialized before opt-in.
+- Personalized sponsored recommendations use a separate server-side opt-in in
+  account settings. When enabled, matching uses skills, interests and preferred
+  event format inside HackHub; profile details are not sent to sponsors.
 - The WA3 layout and visual language are documented in
   [`docs/design`](../../docs/design/README.md).
 

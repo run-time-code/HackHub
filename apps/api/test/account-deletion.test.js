@@ -25,6 +25,7 @@ const { JoinRequest } = require('../src/models/joinRequest');
 const { Notification } = require('../src/models/notification');
 const { Reminder } = require('../src/models/reminder');
 const { purgeDeletedAccounts } = require('../utils/accountPurge');
+const cloudinary = require('../config/cloudinary');
 
 describe('account deletion', () => {
   let server;
@@ -157,13 +158,34 @@ describe('account deletion', () => {
   });
 
   it('erases retained rows once the retention window has passed', async () => {
+    const publicId = 'hackhub/avatars/deleted-account';
+    await User.updateOne(
+      { _id: leader._id },
+      { $set: { avatarPublicId: publicId } }
+    );
     await User.updateOne(
       { _id: leader._id },
       { $set: { deletedAt: new Date(Date.now() - 40 * 24 * 60 * 60 * 1000) } }
     );
 
-    const result = await purgeDeletedAccounts();
+    const previousConfig = cloudinary.config();
+    const previousDestroy = cloudinary.uploader.destroy;
+    let destroyedPublicId;
+    cloudinary.config({ cloud_name: 'test', api_key: 'test', api_secret: 'test' });
+    cloudinary.uploader.destroy = async (id) => {
+      destroyedPublicId = id;
+      return { result: 'ok' };
+    };
 
+    let result;
+    try {
+      result = await purgeDeletedAccounts();
+    } finally {
+      cloudinary.config(previousConfig);
+      cloudinary.uploader.destroy = previousDestroy;
+    }
+
+    assert.equal(destroyedPublicId, publicId);
     assert.equal(result.deletedAccounts, 1);
     assert.equal(result.deletedRegistrations, 1);
     assert.equal(result.deletedSavedHackathons, 1);

@@ -55,3 +55,12 @@ Evidence: [evidence/auth-tests-output.txt](evidence/auth-tests-output.txt)
 - It does not change the `NOT APPROVED` release decision.
 
 The full release gate set in the [QA index](../../README.md) still applies.
+
+## Later feature context (added 2026-12-02)
+
+This auth-only validation predates the sponsored-recommendation and typed
+preference changes. It does not test or approve those features. See the
+[current architecture](../../../ARCHITECTURE.md),
+[API contract](../../../API_SPEC.md), [current QA index](../../README.md),
+and [India commercial-use review](../../../privacy-commercial-use-india.md)
+for later feature scope and local test status.

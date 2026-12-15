@@ -91,14 +91,14 @@ The correct conclusion is **not** “the app is clean.” The correct conclusion
 
 | ID | Finding | Severity | Status |
 |---|---|---|---|
-| `SEC-01` | Historical secret exposure in Git/GitHub; rotation and purge not verified | **Critical** (until rotated) | Confirmed from gitleaks evidence; operational remediation pending |
+| `SEC-01` | Historical secret exposure in Git/GitHub; rotation and purge not verified | **Critical** (until rotated) | Confirmed from gitleaks evidence; executable rotation guard added, provider rotation/evidence pending |
 | `SEC-02` | Audit artifacts and live local services expose credentials/tokens; supplied remote Atlas/Cloudinary/Resend/OAuth credentials are live; API/Vite on `0.0.0.0` | **High** | Confirmed; Atlas/Cloudinary/Resend/OAuth credentials accepted; rotation pending |
 | `RATE-01` | IP rate-limit bypass via spoofed `X-Forwarded-For`; 14 login attempts produced no 429 | **High** | Confirmed live |
 | `EVID-01` | Evidence package is unreliable: synthetic screenshots, hardcoded summaries, false passes, invalid tools, no report | **High** (assurance) | Confirmed by comparison with raw evidence; some tool claims now re-run |
 | `ERR-01` | Error-stack leakage on CSRF 403, oversized-body 413, and malformed-JSON 400 responses | **Medium** | Confirmed in development; production-mode 403/413 did not leak stacks |
 | `SAN-01` | Sanitizer copies `__proto__`; request-body inheritance demonstrated; global prototype not polluted | **Medium** | Confirmed code behavior |
 | `ADMIN-01` | `GET /api/admin/users` does not exist; ban/unban and admin authorization now tested | **Medium** (assurance) | Admin list 404; reports/scrapers/ban-unban matrix passes |
-| `DB-01` | Local MongoDB runs without authentication; remote Atlas requires auth but the app user holds `atlasAdmin@admin` | **Medium** | Confirmed live; over-privileged remote user |
+| `DB-01` | Local MongoDB runs without authentication; remote Atlas requires auth but the app user holds `atlasAdmin@admin` | **Medium** | Repository controls added; remote least-privilege/access evidence and credential revocation still pending |
 | `VITE-01` | Vite dev server on `0.0.0.0:5173` serves project files; frontend headers absent | **Low/Medium** | Confirmed live |
 | `CI-01` | GitHub Actions use `write-all` and curl-with-secrets patterns | **Low/Medium** | Confirmed by Checkov: 241 passed, 7 failed |
 | `LOG-01` | Four user-controlled log-injection candidates in an active controller | **Low** | Static only |

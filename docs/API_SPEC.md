@@ -29,17 +29,31 @@ same API host.
 | GET | `/auth/me` | Session restore (mirrors `/users/me`) |
 | GET | `/auth/google` · `/auth/github` | Start OAuth handshake (same-window); callback redirects to `${FRONTEND_URL}/?oauth=...` |
 | GET | `/users/me` | Current user (secret-free) |
-| PUT | `/users/me` | Update profile (CSRF). Accepts `headline`, `year`, `links{github,linkedin,portfolio}`, `pastHackathons[{name,year,projectUrl}]`, `skillProficiency{skill: beginner\|intermediate\|advanced\|expert}`, `availability`, `lookingForTeam`, `discoverable`, plus existing fields. Links must be empty or http(s) URLs. |
+| PUT | `/users/me` | Update profile (CSRF). Accepts `headline`, `year`, `links{github,linkedin,portfolio}`, `pastHackathons[{name,year,projectUrl}]`, `skillProficiency{skill: beginner\|intermediate\|advanced\|expert}`, `preferences{interests,preferredMode}`, `availability`, `lookingForTeam`, `discoverable`, plus existing fields. Links must be empty or http(s) URLs. |
+| GET | `/users/me/promotion-consent` | Read the current user's personalized-sponsored-recommendation choice |
+| PUT | `/users/me/promotion-consent` | Save `{ enabled: boolean }` (CSRF). Defaults to off; can be withdrawn at any time |
 
-`GET /users/me` returns `id,name,email,role,bio,college,location,headline,year,links,pastHackathons,skills,skillProficiency,preferences,avatarUrl,availability,lookingForTeam,discoverable,emailVerified,createdAt,updatedAt`.
+`GET /users/me` returns `id,name,email,role,bio,college,location,headline,year,links,pastHackathons,skills,skillProficiency,preferences,promotionConsent,avatarUrl,availability,lookingForTeam,discoverable,emailVerified,createdAt,updatedAt`.
 `GET /users/public/:id` returns `id,name,bio,college,location,headline,year,skills,skillProficiency,links,pastHackathons,avatarUrl,availability,lookingForTeam,createdAt` and never email, preferences or discoverable.
+
+### User attributes and roles
+
+`preferences.interests` is optional and accepts at most 10 non-empty strings
+of up to 80 characters each. `preferences.preferredMode` is optional and must
+be `online`, `offline`, or `hybrid`. These fields support recommendation
+matching; they are not sent to sponsors.
+
+The only account roles are `student` and `admin`. Registration creates a
+`student` account by default. `role` is returned by `/users/me`, but is not an
+accepted profile-update field; no self-service role-management endpoint exists.
+Admin routes require the `admin` role and CSRF protection for mutations.
 
 ## Hackathons (public catalogue)
 | Method | Endpoint | Query | Description |
 |---|---|---|---|
 | GET | `/hackathons?q=&domain=&skills=&mode=&location=&status=&active=&upcoming=&hasPrize=&minPrize=&maxPrize=&fromDate=&toDate=&sort=&page=&limit=` | search, filters, sorting, pagination | List visible hackathons (active by default). `q` searches title/organizer/description; `domain` and `skills` accept comma-separated values. Response includes mode/status/domain/skill/location facet counts. |
 | GET | `/hackathons/facets` | — | Active catalogue counts for domains, skills, modes, and sources |
-| GET | `/hackathons/recommendations?limit=` | — | Authenticated recommendations with heuristic `worthScore`, score breakdown, and reasons |
+| GET | `/hackathons/recommendations?limit=` | — | Authenticated organic recommendations with heuristic `worthScore`; `sponsoredItems` are separate and only included with current explicit consent |
 | GET | `/hackathons/:id` | ObjectId **or** slug | Detail. Use `id` for `/teams` |
 
 Identifier decision (F-05b): teams reference hackathons by ObjectId (`id`
@@ -132,6 +146,7 @@ the team automatically and cancels the remaining queue.
 |---|---|---|
 | PATCH | `/admin/hackathons/:hackathon_id/visibility` | Hide/unhide |
 | PATCH | `/admin/hackathons/:hackathon_id/featured` | Feature/unfeature |
+| PATCH | `/admin/hackathons/:hackathon_id/sponsorship` | Set `{ isSponsored, sponsorName }`; requires admin role, CSRF, and a sponsor name when enabling |
 | PATCH | `/admin/hackathons/:hackathon_id` | Edit title/deadline/active |
 | PATCH | `/admin/users/:userId/ban` | Ban |
 | PATCH | `/admin/users/:userId/unban` | Unban |
@@ -160,6 +175,12 @@ The Vite app (`apps/web`) uses `/saved`, `/calendar`, `/reminders`, and
 `/users/me/*`. Reminder mutations use the shared `api/http.js` client, which
 handles CSRF. API contract tests are in
 `apps/api/test/calendar-reminders-saved.test.js`.
+
+Sponsored recommendations are ranked inside HackHub using only the user's
+skills, interests and preferred event format after explicit opt-in. Profile
+details are not sent to sponsors. This is a technical safeguard, not a legal
+compliance determination; validate the applicable jurisdiction and commercial
+terms before production use.
 
 ## Planned / operational follow-up
 

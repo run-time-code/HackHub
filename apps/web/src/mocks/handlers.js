@@ -296,6 +296,7 @@ function ownProfile(user) {
       ...user.preferences,
       interests: [...(user.preferences.interests || [])],
     },
+    promotionConsent: { ...(user.promotionConsent || { enabled: false }) },
     avatarUrl: user.avatarUrl || "",
     availability: user.availability,
     lookingForTeam: Boolean(user.lookingForTeam),
@@ -483,6 +484,44 @@ const sessionHandlers = [
   http.get(endpoint("/users/me"), async () => {
     await settle(90);
     return ok({ message: "Profile retrieved", user: ownProfile(currentUser()) });
+  }),
+
+  http.get(endpoint("/users/me/promotion-consent"), async () => {
+    await settle(60);
+    return ok({
+      consent: currentUser().promotionConsent || {
+        enabled: false,
+        grantedAt: null,
+        withdrawnAt: null,
+        noticeVersion: null,
+      },
+    });
+  }),
+
+  http.put(endpoint("/users/me/promotion-consent"), async ({ request }) => {
+    await settle(160);
+    const input = await body(request);
+    if (typeof input.enabled !== "boolean") {
+      return fail("enabled must be true or false");
+    }
+    const user = currentUser();
+    const current = user.promotionConsent || {};
+    user.promotionConsent = {
+      enabled: input.enabled,
+      grantedAt: input.enabled ? nowIso() : current.grantedAt || null,
+      withdrawnAt: input.enabled
+        ? null
+        : current.enabled
+          ? nowIso()
+          : current.withdrawnAt || null,
+      noticeVersion: input.enabled ? "v1" : current.noticeVersion || null,
+    };
+    return ok({
+      message: input.enabled
+        ? "Personalized sponsored recommendations enabled"
+        : "Personalized sponsored recommendations disabled",
+      consent: user.promotionConsent,
+    });
   }),
 
   http.put(endpoint("/users/me"), async ({ request }) => {
@@ -726,10 +765,16 @@ const metadataHandlers = [
   http.get(endpoint("/hackathons/recommendations"), async ({ request }) => {
     await settle(60);
     const limit = Math.min(Math.max(Number(new URL(request.url).searchParams.get("limit")) || 12, 1), 50);
-    const items = hackathons().filter((item) => item.isActive !== false).map(recommendationCard)
+    const active = hackathons().filter((item) => item.isActive !== false);
+    const items = active.filter((item) => item.isSponsored !== true).map(recommendationCard)
       .sort((a, b) => b.worthScore - a.worthScore || a.title.localeCompare(b.title))
       .slice(0, limit);
-    return ok({ items, total: items.length, candidateCount: items.length });
+    const sponsoredItems = currentUser().promotionConsent?.enabled
+      ? active.filter((item) => item.isSponsored === true).map(recommendationCard)
+        .sort((a, b) => b.worthScore - a.worthScore || a.title.localeCompare(b.title))
+        .slice(0, Math.min(limit, 3))
+      : [];
+    return ok({ items, total: items.length, candidateCount: items.length, sponsoredItems });
   }),
 
   http.get(endpoint("/hackathons"), async ({ request }) => {
