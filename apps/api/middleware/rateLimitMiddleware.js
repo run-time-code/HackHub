@@ -91,9 +91,9 @@ const verifyOAuthState = async (req, res, next) => {
     next();
 };
 
-const loginIpLimiter = rateLimit({
+const createLoginIpLimiter = () => rateLimit({
     windowMs: 15 * 60 * 1000,
-    max: 30,
+    max: 10,
     keyGenerator: (req) => ipKeyGenerator(req.ip),
     message: {
         message: "Too many login attempts. Please try again later."
@@ -102,7 +102,7 @@ const loginIpLimiter = rateLimit({
     legacyHeaders: false
 });
 
-const loginAccountLimiter = rateLimit({
+const createLoginAccountLimiter = () => rateLimit({
     windowMs: 15 * 60 * 1000,
     max: 10,
     keyGenerator: (req) => {
@@ -117,6 +117,9 @@ const loginAccountLimiter = rateLimit({
     standardHeaders: true,
     legacyHeaders: false
 });
+
+const loginIpLimiter = createLoginIpLimiter();
+const loginAccountLimiter = createLoginAccountLimiter();
 
 const loginLimiter = (req, res, next) => {
     loginIpLimiter(req, res, (ipError) => {
@@ -220,6 +223,10 @@ const feedbackLimiter = rateLimit({
 
 module.exports = {
     loginLimiter,
+    loginIpLimiter,
+    loginAccountLimiter,
+    createLoginIpLimiter,
+    createLoginAccountLimiter,
     registerLimiter,
     resendVerificationLimiter,
     passwordResetLimiter,

@@ -6,6 +6,12 @@ on:
     branches: [main, develop]
   push:
     branches: [main, develop]
+  workflow_dispatch:
+    inputs:
+      staging_base_url:
+        description: HTTPS staging base URL on the configured staging host
+        required: false
+        type: string
 
 # Least privilege: the CI jobs only read the repository. The gitleaks job
 # needs full history, which is a read operation. Do not grant write-all.
@@ -57,20 +63,50 @@ jobs:
   dast:
     name: ZAP baseline DAST
     runs-on: ubuntu-latest
-    if: ${{ vars.STAGING_BASE_URL != '' }}
+    if: ${{ vars.STAGING_BASE_URL != '' || inputs.staging_base_url != '' }}
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
+
+      - name: Validate staging scan target
+        id: staging-target
+        env:
+          STAGING_TARGET: ${{ inputs.staging_base_url || vars.STAGING_BASE_URL }}
+          APPROVED_STAGING_URL: ${{ vars.STAGING_BASE_URL }}
+        run: |
+          node <<'NODE'
+          const targetValue = process.env.STAGING_TARGET;
+          const approvedValue = process.env.APPROVED_STAGING_URL;
+          if (!targetValue || !approvedValue) {
+            throw new Error('A staging target and approved STAGING_BASE_URL repository variable are required');
+          }
+          const target = new URL(targetValue);
+          const approved = new URL(approvedValue);
+          if (
+            target.protocol !== 'https:' ||
+            approved.protocol !== 'https:' ||
+            target.origin !== approved.origin ||
+            target.username ||
+            target.password ||
+            target.search ||
+            target.hash
+          ) {
+            throw new Error('The scan target must be an HTTPS URL on the approved staging origin');
+          }
+          require('node:fs').appendFileSync(
+            process.env.GITHUB_OUTPUT,
+            `url=${target.toString().replace(/\/$/, '')}\n`
+          );
+          NODE
 
       - name: Run staging baseline smoke test
         run: npm ci && npm run smoke:staging --workspace @hackhub/api
         env:
-          STAGING_BASE_URL: ${{ vars.STAGING_BASE_URL }}
+          STAGING_API_URL: ${{ steps.staging-target.outputs.url }}
 
       - name: Run OWASP ZAP baseline scan
         uses: zaproxy/action-baseline@7cea28554196a23c
         with:
-          target: ${{ vars.STAGING_BASE_URL }}
-          rules_file_name: '.zap/rules.tsv'
+          target: ${{ steps.staging-target.outputs.url }}
           cmd_options: '-a'
 
   gitleaks:
@@ -94,4 +130,4 @@ jobs:
           echo /tmp >> "$GITHUB_PATH"
 
       - name: Scan for leaked secrets
-        run: gitleaks detect --source . --redact --verbose
+        run: gitleaks detect --source . --redact --verbose --config .gitleaks.toml

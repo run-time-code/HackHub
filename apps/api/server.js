@@ -106,9 +106,11 @@ app.get("/", (req, res) => {
     res.json({
         message: "HackHub Backend is running"
     });
-    app.use(notFound);
-    app.use(errorHandler);
 });
+
+app.use(notFound);
+app.use(errorHandler);
+
 let purgeJobRunning = false;
 
 cron.schedule(

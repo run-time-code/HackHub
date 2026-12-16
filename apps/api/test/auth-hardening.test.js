@@ -292,7 +292,7 @@ describe('authentication hardening', () => {
   });
 
   it('rejects OAuth linking to a banned local account', async () => {
-    await User.create({
+    const bannedLink = await User.create({
       name: 'Banned Link',
       email: 'banned-link@example.com',
       emailVerified: true,
@@ -319,6 +319,7 @@ describe('authentication hardening', () => {
 
     await completeOAuthLogin(
       {
+        oauthLinkUserId: String(bannedLink._id),
         user: {
           provider: 'github',
           id: 'github-banned-link',

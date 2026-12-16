@@ -77,8 +77,8 @@ router.get("/csrf-token", csrfTokenLimiter, (req, res) => {
 router.get(
     "/google",
     oauthStartLimiter,
-    issueOAuthState,
     requireOAuthConfig("google"),
+    issueOAuthState,
     (req, res, next) =>
         passport.authenticate("google", {
             scope: ["profile", "email"],
@@ -101,8 +101,8 @@ router.get(
     "/google/link",
     requireAuth,
     oauthStartLimiter,
-    issueOAuthState,
     requireOAuthConfig("google"),
+    issueOAuthState,
     (req, res, next) =>
         passport.authenticate("google", {
             scope: ["profile", "email"],
@@ -115,8 +115,8 @@ router.get(
 router.get(
     "/github",
     oauthStartLimiter,
-    issueOAuthState,
     requireOAuthConfig("github"),
+    issueOAuthState,
     (req, res, next) =>
         passport.authenticate("github", {
             scope: ["user:email"],
@@ -139,8 +139,8 @@ router.get(
     "/github/link",
     requireAuth,
     oauthStartLimiter,
-    issueOAuthState,
     requireOAuthConfig("github"),
+    issueOAuthState,
     (req, res, next) =>
         passport.authenticate("github", {
             scope: ["user:email"],
