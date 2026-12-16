@@ -17,6 +17,20 @@ export const onboardingSchema = z.object({
     )
     .min(1, "Pick at least one interest/domain")
     .max(10, "Choose no more than 10 interests"),
+  technologies: z
+    .array(z.string().trim().min(1).max(200).refine(
+      (value) => !/[\u0000-\u001f\u007f]/.test(value), // eslint-disable-line no-control-regex
+    ))
+    .max(10, "Choose no more than 10 technologies")
+    .optional()
+    .default([]),
+  ideas: z
+    .array(z.string().trim().min(1).max(200).refine(
+      (value) => !/[\u0000-\u001f\u007f]/.test(value), // eslint-disable-line no-control-regex
+    ))
+    .max(5, "Add no more than 5 hackathon ideas")
+    .optional()
+    .default([]),
   preferredMode: z.enum(["online", "offline", "hybrid"], {
     error: "Choose a preferred mode",
   }),

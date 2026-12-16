@@ -1,0 +1,14 @@
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Security audit scanner output and test evidence contains expected matches"
+paths = [
+  '''(?i)^security-audit/evidence/gitleaks\.json$''',
+  '''(?i)^security-audit/evidence/gitleaks\.txt$''',
+  '''(?i)^security-audit/evidence/summary-gitleaks\.txt$''',
+  '''(?i)^security-audit/evidence/manual-tests\.json$''',
+  '''(?i)^security-audit/evidence/manual-tests\.txt$''',
+  '''(?i)^security-audit/evidence/wapiti-ep1\.json$''',
+  '''(?i)^security-audit/evidence/seed\.json$''',
+]

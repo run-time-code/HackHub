@@ -78,6 +78,13 @@ function isValidSocialProfileUrl(value, hostname, pathnamePattern) {
   }
 }
 
+function preferenceList(value, limit = 10) {
+  return [...new Set(value
+    .split(",")
+    .map((entry) => entry.trim().slice(0, 200))
+    .filter(Boolean))].slice(0, limit);
+}
+
 const SOCIAL_PROFILE_PATHS = {
   github: /^\/[a-z0-9](?:[a-z0-9-]{0,37}[a-z0-9])?\/?$/i,
   linkedin: /^\/in\/[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\/?$/i,
@@ -118,6 +125,13 @@ function buildForm(profile) {
       interests: Array.isArray(profile.preferences?.interests)
         ? profile.preferences.interests
         : [],
+      technologies: Array.isArray(profile.preferences?.technologies)
+        ? profile.preferences.technologies
+        : [],
+      ideas: Array.isArray(profile.preferences?.ideas)
+        ? profile.preferences.ideas
+        : [],
+      recommendationSetupComplete: Boolean(profile.preferences?.recommendationSetupComplete),
     },
   };
 }
@@ -289,7 +303,9 @@ export default function Profile() {
         name: nextForm.name,
         avatarUrl: nextForm.avatarUrl,
         headline: nextForm.headline,
+        preferences: nextForm.preferences,
       });
+      queryClient.invalidateQueries({ queryKey: queryKeys.recommendations });
       setSaved(true);
       window.setTimeout(() => setSaved(false), 2600);
       toast.success("Card saved", "Your public profile is up to date.");
@@ -321,6 +337,17 @@ export default function Profile() {
       delete next[`link-${key}`];
       return next;
     });
+  }
+
+  function updateRecommendationPreferences(field, value) {
+    setForm((current) => ({
+      ...current,
+      preferences: {
+        ...current.preferences,
+        [field]: value,
+        recommendationSetupComplete: true,
+      },
+    }));
   }
 
   function updateHistory(index, field, value) {
@@ -606,6 +633,74 @@ export default function Profile() {
                 </p>
               )}
               {errors.skills && <p className="field__error">{errors.skills}</p>}
+            </div>
+          </section>
+
+          <section className="profile-section" id="recommendation-interests">
+            <div className="profile-section__head">
+              <div>
+                <h2 className="profile-section__title">
+                  <span>+</span> Hackathon interests
+                </h2>
+                <p className="profile-section__copy">
+                  Add domains, technologies and ideas to make your recommendations more useful.
+                  Separate domains and technologies with commas (up to 10 each); add one idea per line.
+                </p>
+              </div>
+            </div>
+            <div className="profile-section__body form-grid">
+              <Field
+                label="Domains and themes"
+                htmlFor="profile-hackathon-domains"
+                hint="For example: AI/ML, Healthcare, Climate Tech"
+              >
+                <Input
+                  id="profile-hackathon-domains"
+                  value={form.preferences.interests.join(", ")}
+                  onChange={(event) => updateRecommendationPreferences(
+                    "interests",
+                    preferenceList(event.target.value)
+                  )}
+                  maxLength={1000}
+                />
+              </Field>
+              <Field
+                label="Technologies to explore"
+                htmlFor="profile-hackathon-technologies"
+                hint="For example: Python, FastAPI, Flutter"
+              >
+                <Input
+                  id="profile-hackathon-technologies"
+                  value={form.preferences.technologies.join(", ")}
+                  onChange={(event) => updateRecommendationPreferences(
+                    "technologies",
+                    preferenceList(event.target.value)
+                  )}
+                  maxLength={1000}
+                />
+              </Field>
+              <Field
+                label="Hackathon ideas or problem statements"
+                htmlFor="profile-hackathon-ideas"
+                className="form-grid--full"
+                hint="Keep ideas specific; each line is stored privately (up to 5)."
+              >
+                <Textarea
+                  id="profile-hackathon-ideas"
+                  rows={4}
+                  maxLength={1000}
+                  value={form.preferences.ideas.join("\n")}
+                  onChange={(event) => updateRecommendationPreferences(
+                    "ideas",
+                    [...new Set(event.target.value
+                      .split("\n")
+                      .map((idea) => idea.trim().slice(0, 200))
+                      .filter(Boolean))]
+                      .slice(0, 5)
+                  )}
+                  placeholder={"Accessible transit for everyone\nReducing food waste with better forecasting"}
+                />
+              </Field>
             </div>
           </section>
 

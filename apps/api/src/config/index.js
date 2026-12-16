@@ -21,10 +21,15 @@ const base = {
   // stale REDIS_URL; deployment is single-instance by design.
   redisUrl: undefined,
   jwtSecret: process.env.JWT_SECRET || 'change_me',
+  cookieSecret: process.env.COOKIE_SECRET || '',
   accessTokenSecret: process.env.ACCESS_TOKEN_SECRET || '',
   logLevel: process.env.LOG_LEVEL || (env === 'production' ? 'info' : 'debug'),
   sentryDsn: process.env.SENTRY_DSN || '',
   metricsToken: process.env.METRICS_TOKEN || '',
+  // Only trust the configured number of reverse-proxy hops. The default of 0
+  // prevents client-supplied X-Forwarded-For values from changing rate-limit
+  // identity on a directly exposed API.
+  trustProxyHops: Number(process.env.TRUST_PROXY_HOPS || 0),
   // Local-development escape hatch: when Resend is unavailable, skip the
   // verification email and treat new accounts as verified. Never enable in
   // staging or production.
@@ -83,6 +88,9 @@ if ((base.isProd || base.isStaging) && !base.accessTokenSecret) {
 }
 if ((base.isProd || base.isStaging) && !process.env.CSRF_SECRET) {
   throw new Error('CSRF_SECRET must be set in staging/production');
+}
+if ((base.isProd || base.isStaging) && !process.env.COOKIE_SECRET) {
+  throw new Error('COOKIE_SECRET must be set in staging/production');
 }
 
 module.exports = base;

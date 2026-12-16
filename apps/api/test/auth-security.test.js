@@ -15,9 +15,63 @@ const assert = require('node:assert/strict');
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
 const { MongoMemoryServer } = require('mongodb-memory-server');
+const express = require('express');
 
 const createApp = require('../src/app');
 const User = require('../models/User');
+const {
+  createLoginIpLimiter,
+  createLoginAccountLimiter,
+} = require('../middleware/rateLimitMiddleware');
+
+async function runLimiterMatrix({
+  limiter,
+  trustProxyHops = 0,
+  attempt,
+}) {
+  const app = express();
+  app.set('trust proxy', trustProxyHops);
+  app.use(express.json());
+  app.post('/attempt', limiter, (_req, res) => {
+    res.status(401).json({ message: 'Invalid credentials' });
+  });
+
+  const server = await new Promise((resolve) => {
+    const listening = app.listen(0, () => resolve(listening));
+  });
+  const base = `http://localhost:${server.address().port}/attempt`;
+  const statuses = [];
+
+  try {
+    for (let index = 0; index < 14; index += 1) {
+      const input = attempt(index);
+      const res = await fetch(base, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          ...(input.headers || {}),
+        },
+        body: JSON.stringify(input.body || {}),
+      });
+      statuses.push(res.status);
+    }
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+
+  return statuses;
+}
+
+function assertExactLimiterMatrix(statuses) {
+  assert.deepEqual(
+    statuses,
+    [
+      401, 401, 401, 401, 401, 401, 401, 401, 401, 401,
+      429, 429, 429, 429,
+    ],
+    `expected exactly 10 accepted attempts then 4 blocked attempts, got [${statuses.join(', ')}]`
+  );
+}
 
 describe('login lockout is atomic', () => {
   let server;
@@ -102,6 +156,51 @@ describe('login lockout is atomic', () => {
     assert.equal(status, 401);
     assert.equal(body.message, 'Invalid email or password');
   });
+
+  it('accepts exactly 10 IP-bucket attempts when email addresses rotate', async () => {
+    const statuses = await runLimiterMatrix({
+      limiter: createLoginIpLimiter(),
+      attempt: (index) => ({
+        body: { email: `rotating-${index}@example.com` },
+      }),
+    });
+    assertExactLimiterMatrix(statuses);
+  });
+
+  it('accepts exactly 10 IP-bucket attempts when X-Forwarded-For rotates', async () => {
+    const statuses = await runLimiterMatrix({
+      limiter: createLoginIpLimiter(),
+      attempt: (index) => ({
+        headers: { 'x-forwarded-for': `198.51.100.${index + 1}` },
+        body: { email: 'same-account@example.com' },
+      }),
+    });
+    assertExactLimiterMatrix(statuses);
+  });
+
+  it('does not allow a fixed X-Forwarded-For IP to bypass the IP limiter', async () => {
+    const statuses = await runLimiterMatrix({
+      limiter: createLoginIpLimiter(),
+      trustProxyHops: 1,
+      attempt: (index) => ({
+        headers: { 'x-forwarded-for': '203.0.113.77' },
+        body: { email: `ip-bypass-${index}@example.com` },
+      }),
+    });
+    assertExactLimiterMatrix(statuses);
+  });
+
+  it('limits one account independently across rotating X-Forwarded-For IPs', async () => {
+    const statuses = await runLimiterMatrix({
+      limiter: createLoginAccountLimiter(),
+      trustProxyHops: 1,
+      attempt: (index) => ({
+        headers: { 'x-forwarded-for': `192.0.2.${index + 1}` },
+        body: { email: 'Same-Account@Example.com' },
+      }),
+    });
+    assertExactLimiterMatrix(statuses);
+  });
 });
 
 describe('OAuth state verification', () => {
@@ -125,12 +224,22 @@ describe('OAuth state verification', () => {
   });
 
   it('GET /auth/google issues a signed state cookie and a state param', async () => {
-    const res = await fetch(`${base}/auth/google`, {
-      redirect: 'manual',
-    });
+    const previousClientId = process.env.GOOGLE_CLIENT_ID;
+    const previousClientSecret = process.env.GOOGLE_CLIENT_SECRET;
+    process.env.GOOGLE_CLIENT_ID = 'test-google-client';
+    process.env.GOOGLE_CLIENT_SECRET = 'test-google-secret';
 
-    // No Google credentials in CI, so the placeholder strategy fails to the
-    // oauth-failed route — but the state cookie must still be set.
+    let res;
+    try {
+      res = await fetch(`${base}/auth/google`, {
+        redirect: 'manual',
+      });
+    } finally {
+      if (previousClientId === undefined) delete process.env.GOOGLE_CLIENT_ID;
+      else process.env.GOOGLE_CLIENT_ID = previousClientId;
+      if (previousClientSecret === undefined) delete process.env.GOOGLE_CLIENT_SECRET;
+      else process.env.GOOGLE_CLIENT_SECRET = previousClientSecret;
+    }
     const setCookie = res.headers.get('set-cookie') || '';
     assert.ok(
       setCookie.includes('oauth_state='),

@@ -257,7 +257,7 @@ function DiscoveryPage() {
         <div>
           <p className="field-label">A GOOD PLACE TO START</p>
           <h2 id="recommendations-title" className="mt-1 text-xl font-semibold text-slate-950">Recommended for you</h2>
-          <p className="mt-1 text-sm text-slate-600">A transparent heuristic using your saved interests and skills, event dates, prize disclosure, and listing details—not a prediction of outcomes.</p>
+          <p className="mt-1 text-sm text-slate-600">Ranked from your interests, skills, ideas and registered-event history. General picks are clearly labeled when you have not shared recommendation preferences.</p>
         </div>
         {recommendationsError ? (
           <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900">

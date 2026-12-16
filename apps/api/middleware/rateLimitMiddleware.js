@@ -1,12 +1,13 @@
 const crypto = require("crypto");
 
 const rateLimit = require("express-rate-limit");
+const OAuthState = require("../models/OAuthState");
 
 const isProduction = process.env.NODE_ENV === "production";
+const { ipKeyGenerator } = rateLimit;
 
 const OAUTH_STATE_COOKIE = "oauth_state";
 const OAUTH_STATE_TTL_MS = 10 * 60 * 1000;
-
 // OAuth login-CSRF protection (the `state` parameter, stateless edition):
 // the browser gets an unguessable random value in a signed httpOnly cookie
 // before leaving for Google/GitHub, and the callback only proceeds when the
@@ -25,17 +26,19 @@ const oauthStateCookieOptions = {
 
 const issueOAuthState = (req, res, next) => {
     const state = crypto.randomBytes(32).toString("hex");
-
-    res.cookie(OAUTH_STATE_COOKIE, state, oauthStateCookieOptions);
-
-    // Hand the same value to passport so it is sent as the `state` query
-    // parameter to the provider.
-    req.oauthState = state;
-
-    next();
+    const stateHash = crypto.createHash("sha256").update(state).digest("hex");
+    OAuthState.create({
+        stateHash,
+        linkingUserId: req.user?.id || null,
+        expiresAt: new Date(Date.now() + OAUTH_STATE_TTL_MS)
+    }).then(() => {
+        res.cookie(OAUTH_STATE_COOKIE, state, oauthStateCookieOptions);
+        req.oauthState = state;
+        next();
+    }).catch(next);
 };
 
-const verifyOAuthState = (req, res, next) => {
+const verifyOAuthState = async (req, res, next) => {
     const fromCookie = req.signedCookies?.[OAUTH_STATE_COOKIE];
     const fromQuery =
         typeof req.query.state === "string" ? req.query.state : null;
@@ -45,19 +48,36 @@ const verifyOAuthState = (req, res, next) => {
         maxAge: undefined
     });
 
-    if (
-        !fromCookie ||
-        !fromQuery ||
-        fromCookie.length !== fromQuery.length ||
-        !crypto.timingSafeEqual(
-            Buffer.from(fromCookie),
-            Buffer.from(fromQuery)
-        )
-    ) {
+    const validPair = Boolean(
+        fromCookie &&
+        fromQuery &&
+        fromCookie.length === fromQuery.length &&
+        crypto.timingSafeEqual(Buffer.from(fromCookie), Buffer.from(fromQuery))
+    );
+
+    let consumed = null;
+    if (validPair) {
+        const stateHash = crypto.createHash("sha256").update(fromQuery).digest("hex");
+        consumed = await OAuthState.findOneAndDelete({
+            stateHash,
+            expiresAt: { $gt: new Date() }
+        });
+        if (consumed?.linkingUserId) {
+            req.oauthLinkUserId = consumed.linkingUserId.toString();
+        }
+    } else if (typeof fromQuery === "string") {
+        await OAuthState.deleteMany({
+            expiresAt: { $lte: new Date() }
+        });
+    }
+
+    if (!validPair || !consumed) {
         // Keep browser and API behavior consistent with /oauth-failed.
         if ((req.get("accept") || "").includes("text/html")) {
             const frontendUrl = (
-                process.env.FRONTEND_URL || "http://localhost:5173"
+                process.env.FRONTEND_URL ||
+                (process.env.CORS_ORIGIN || "").split(",")[0] ||
+                "http://localhost:5173"
             ).replace(/\/$/, "");
 
             return res.redirect(`${frontendUrl}/?oauth=failed`);
@@ -68,19 +88,45 @@ const verifyOAuthState = (req, res, next) => {
                 "Social login verification failed. Please try again."
         });
     }
-
     next();
 };
 
-const loginLimiter = rateLimit({
+const createLoginIpLimiter = () => rateLimit({
     windowMs: 15 * 60 * 1000,
     max: 10,
+    keyGenerator: (req) => ipKeyGenerator(req.ip),
     message: {
         message: "Too many login attempts. Please try again later."
     },
     standardHeaders: true,
     legacyHeaders: false
 });
+
+const createLoginAccountLimiter = () => rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 10,
+    keyGenerator: (req) => {
+        const email = typeof req.body?.email === "string"
+            ? req.body.email.trim().toLowerCase()
+            : "anonymous";
+        return `email:${email}`;
+    },
+    message: {
+        message: "Too many login attempts. Please try again later."
+    },
+    standardHeaders: true,
+    legacyHeaders: false
+});
+
+const loginIpLimiter = createLoginIpLimiter();
+const loginAccountLimiter = createLoginAccountLimiter();
+
+const loginLimiter = (req, res, next) => {
+    loginIpLimiter(req, res, (ipError) => {
+        if (ipError) return next(ipError);
+        loginAccountLimiter(req, res, next);
+    });
+};
 
 const registerLimiter = rateLimit({
     windowMs: 60 * 60 * 1000,
@@ -145,7 +191,6 @@ const csrfTokenLimiter = rateLimit({
 // F-13: team/join-request writes share one per-user bucket (100/hour).
 // Authenticated users key by id; anonymous traffic falls back to IP via the
 // IPv6-safe helper.
-const { ipKeyGenerator } = rateLimit;
 const teamWriteLimiter = rateLimit({
     windowMs: 60 * 60 * 1000,
     max: 100,
@@ -178,6 +223,10 @@ const feedbackLimiter = rateLimit({
 
 module.exports = {
     loginLimiter,
+    loginIpLimiter,
+    loginAccountLimiter,
+    createLoginIpLimiter,
+    createLoginAccountLimiter,
     registerLimiter,
     resendVerificationLimiter,
     passwordResetLimiter,

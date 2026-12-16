@@ -1,5 +1,4 @@
 const User = require("../models/User");
-const config = require("../src/config");
 const logger = require("../src/utils/logger");
 const {
     REFRESH_TOKEN_TTL_MS,
@@ -12,6 +11,14 @@ const {
     accessCookieOptions,
     refreshCookieOptions
 } = require("../utils/cookieUtils");
+
+function getAllowedFrontendUrl() {
+    const candidates = [
+        process.env.FRONTEND_URL,
+        ...(process.env.CORS_ORIGIN || "").split(",")
+    ].filter(Boolean);
+    return candidates[0].replace(/\/$/, "");
+}
 
 const completeOAuthLogin = async (req, res) => {
     try {
@@ -46,6 +53,30 @@ const completeOAuthLogin = async (req, res) => {
             });
         }
 
+        if (req.oauthLinkUserId) {
+            const linkingUser = await User.findById(req.oauthLinkUserId);
+            if (!linkingUser || linkingUser.deletedAt || linkingUser.banned) {
+                return res.status(403).json({
+                    message: "The account cannot be linked"
+                });
+            }
+            const providerOwner = await User.findOne({
+                [providerIdField]: profile.id,
+                deletedAt: null
+            });
+            if (providerOwner && providerOwner._id.toString() !== linkingUser._id.toString()) {
+                return res.status(409).json({
+                    message: "This social account is already linked to another user"
+                });
+            }
+            linkingUser[providerIdField] = profile.id;
+            await linkingUser.save();
+            req.auditUserId = linkingUser._id;
+            return res.status(200).json({
+                message: `${provider} account linked successfully`
+            });
+        }
+
         let user = await User.findOne({
             [providerIdField]: profile.id,
             deletedAt: null
@@ -74,24 +105,10 @@ const completeOAuthLogin = async (req, res) => {
             }
 
             if (user) {
-                // Local development can link an existing unverified account
-                // when transactional email is unavailable. Production still
-                // requires the inbox to be verified before linking.
-                if (!user.emailVerified && config.devAutoVerify) {
-                    user.emailVerified = true;
-                    user.emailVerificationTokenHash = null;
-                    user.emailVerificationTokenExpiresAt = null;
-
-                }
-
-                if (!user.emailVerified) {
-                    return res.status(409).json({
-                        message:
-                            "Verify your HackHub email before linking this account"
-                    });
-                }
-
-                user[providerIdField] = profile.id;
+                return res.status(409).json({
+                    message:
+                        "This email is already registered. Link the provider from an authenticated account session."
+                });
             } else {
                 user = new User({
                     name: profile.displayName || email.split("@")[0],
@@ -144,9 +161,7 @@ const completeOAuthLogin = async (req, res) => {
         // the SPA back to the frontend (it picks the session up from the
         // cookies). API clients keep receiving JSON.
         if ((req.get("accept") || "").includes("text/html")) {
-            const frontendUrl = (
-                process.env.FRONTEND_URL || "http://localhost:5173"
-            ).replace(/\/$/, "");
+            const frontendUrl = getAllowedFrontendUrl();
 
             return res.redirect(
                 `${frontendUrl}/?oauth=${provider}_success`

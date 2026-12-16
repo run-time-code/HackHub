@@ -15,6 +15,9 @@ const {
 
 const sanitizeMiddleware = require("./middleware/sanitizeMiddleware");
 const auditMiddleware = require("./middleware/auditMiddleware");
+const { doubleCsrfProtection } = require("./middleware/csrfMiddleware");
+const notFound = require("./src/middleware/notFound");
+const errorHandler = require("./src/middleware/errorHandler");
 
 require("./config/passport");
 
@@ -31,10 +34,21 @@ const adminReportRoutes = require("./routes/adminReportRoutes");
 
 const app = express();
 const PORT = process.env.PORT || 5000;
+const isDeployed = ["production", "staging"].includes(process.env.NODE_ENV);
 
-// Behind a hosting proxy (Render) req.ip must come from X-Forwarded-For,
-// otherwise rate limiting and audit logs see the proxy IP for everyone.
-app.set("trust proxy", 1);
+if (isDeployed && !process.env.COOKIE_SECRET) {
+    throw new Error("COOKIE_SECRET must be set in staging/production");
+}
+if (isDeployed && !process.env.CSRF_SECRET) {
+    throw new Error("CSRF_SECRET must be set in staging/production");
+}
+
+// Trust only the number of hosting-proxy hops explicitly configured.
+// Direct deployments use req.socket.remoteAddress and reject spoofed XFF.
+app.set(
+    "trust proxy",
+    Number(process.env.TRUST_PROXY_HOPS || 0)
+);
 
 // Connect to MongoDB.
 connectDB();
@@ -71,7 +85,7 @@ app.use(express.json({ limit: "10kb" }));
 app.use(sanitizeMiddleware);
 // Signed cookies back the OAuth `state` check (login-CSRF protection).
 // Falls back to JWT_SECRET so existing deployments keep working.
-app.use(cookieParser(process.env.COOKIE_SECRET || process.env.JWT_SECRET));
+app.use(cookieParser(process.env.COOKIE_SECRET || (isDeployed ? "" : process.env.JWT_SECRET)));
 app.use(passport.initialize());
 
 // Audit security-relevant authentication requests.
@@ -84,15 +98,19 @@ app.use("/api/saved-hackathons", savedHackathonRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 
-app.use("/api/admin/hackathons", adminHackathonRoutes);
-app.use("/api/admin/users", adminUserRoutes);
-app.use("/api/admin/reports", adminReportRoutes);
+app.use("/api/admin/hackathons", doubleCsrfProtection, adminHackathonRoutes);
+app.use("/api/admin/users", doubleCsrfProtection, adminUserRoutes);
+app.use("/api/admin/reports", doubleCsrfProtection, adminReportRoutes);
 // Health check.
 app.get("/", (req, res) => {
     res.json({
         message: "HackHub Backend is running"
     });
 });
+
+app.use(notFound);
+app.use(errorHandler);
+
 let purgeJobRunning = false;
 
 cron.schedule(
@@ -126,6 +144,6 @@ cron.schedule(
 
 
 // Start server.
-app.listen(PORT, () => {
+app.listen(PORT, isDeployed ? "0.0.0.0" : "127.0.0.1", () => {
     console.log(`Server running on http://localhost:${PORT}`);
 });
