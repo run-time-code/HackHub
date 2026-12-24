@@ -67,15 +67,15 @@ describe("auth token links", () => {
     expect(verifyEmail).toHaveBeenCalledWith("verify-handoff");
   });
 
-  it("still accepts older query-string handoff links", async () => {
+  it("rejects legacy query-string handoff links", async () => {
     window.history.replaceState({}, "", "/auth?panel=reset&handoff=legacy-handoff");
 
     await act(async () => {
       root.render(<BrowserRouter><ResetPasswordForm /></BrowserRouter>);
     });
 
-    expect(container.textContent).toContain("Set a new password.");
-    expect(window.location.search).toBe("?panel=reset");
+    expect(container.textContent).toContain("Invalid or expired link");
+    expect(window.location.search).toBe("?panel=reset&handoff=legacy-handoff");
     expect(window.location.hash).toBe("");
   });
 });

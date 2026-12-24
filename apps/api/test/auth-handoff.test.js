@@ -54,13 +54,13 @@ describe('API auth handoff page', () => {
     assert.equal(result.status.textContent, 'Your email is verified. You can now log in.');
   });
 
-  it('continues to accept older query-string handoff links', async () => {
+  it('rejects legacy query-string handoff links', async () => {
     const result = await runVerificationLink(
       'https://api.example.com/api/auth/verify-email?handoff=legacy-handoff',
     );
 
     assert.equal(result.historyUpdates[0][2], '/api/auth/verify-email');
-    assert.equal(JSON.parse(result.calls[1].options.body).handoff, 'legacy-handoff');
-    assert.equal(result.status.textContent, 'Your email is verified. You can now log in.');
+    assert.equal(result.calls.length, 0);
+    assert.match(result.status.textContent, /invalid or has expired/i);
   });
 });
