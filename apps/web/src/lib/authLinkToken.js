@@ -2,8 +2,7 @@ let pendingToken = null;
 
 export function captureAuthLinkToken() {
   const url = new URL(window.location.href);
-  const handoff = new URLSearchParams(url.hash.slice(1)).get("handoff") ||
-    url.searchParams.get("handoff");
+  const handoff = new URLSearchParams(url.hash.slice(1)).get("handoff");
   if (!handoff) return pendingToken;
 
   const requestedPanel = url.searchParams.get("panel");

@@ -65,7 +65,7 @@ describe('auth routes mounted on the src entrypoint', () => {
     const clientSource = await client.text();
     assert.equal(client.status, 200);
     assert.match(clientSource, /url\.hash/);
-    assert.match(clientSource, /url\.searchParams\.get\("handoff"\)/);
+    assert.doesNotMatch(clientSource, /url\.searchParams\.get\("handoff"\)/);
     assert.match(clientSource, /history\.replaceState/);
   });
 

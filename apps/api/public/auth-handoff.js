@@ -7,8 +7,7 @@
     const status = document.getElementById("auth-status");
     const form = document.getElementById("reset-password-form");
     const url = new URL(window.location.href);
-    const handoff = new URLSearchParams(url.hash.slice(1)).get("handoff") ||
-        url.searchParams.get("handoff");
+    const handoff = new URLSearchParams(url.hash.slice(1)).get("handoff");
 
     window.history.replaceState(null, "", url.pathname);
 
