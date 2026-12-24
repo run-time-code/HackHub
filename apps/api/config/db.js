@@ -2,7 +2,7 @@ const mongoose = require("mongoose");
 
 const connectDB = async () => {
     try {
-        const mongoUri = process.env.MONGODB_URI || process.env.MONGO_URI;
+        const mongoUri = process.env.MONGODB_URI;
         if (!mongoUri) {
             throw new Error("MONGODB_URI must be configured before starting the API");
         }

@@ -31,6 +31,148 @@ function isLeastPrivilegeRoles(userRecord, database) {
     && roles[0].db === database;
 }
 
+function hasExpectedAppCredentials(client, username, password) {
+  const credentials = client.options && client.options.credentials;
+  return Boolean(
+    credentials
+    && credentials.username === username
+    && credentials.password === password
+  );
+}
+
+function isMongoAuthenticationFailure(error) {
+  return Boolean(
+    error
+    && error.name === 'MongoServerError'
+    && error.code === 18
+    && error.codeName === 'AuthenticationFailed'
+  );
+}
+
+function isMongoAuthorizationFailure(error) {
+  return Boolean(
+    error
+    && error.name === 'MongoServerError'
+    && error.code === 13
+    && error.codeName === 'Unauthorized'
+  );
+}
+
+function isMongoAccessDenied(error) {
+  return isMongoAuthenticationFailure(error) || isMongoAuthorizationFailure(error);
+}
+
+function mongoEndpointKey(options) {
+  if (options.srvHost) {
+    return `srv://${options.srvHost.toLowerCase()}|service=${options.srvServiceName || 'mongodb'}|replicaSet=${options.replicaSet || ''}`;
+  }
+
+  const hosts = (options.hosts || [])
+    .map(({ host, port }) => `${host.toLowerCase()}:${port}`)
+    .sort();
+  if (!hosts.length) {
+    throw new Error('MongoDB URI does not identify a target endpoint');
+  }
+  return `hosts://${hosts.join(',')}|replicaSet=${options.replicaSet || ''}`;
+}
+
+async function inspectMongoUri(uri, expectedAppCredentials) {
+  const client = new MongoClient(uri);
+  try {
+    const credentials = client.options.credentials;
+    return {
+      endpoint: mongoEndpointKey(client.options),
+      hasCredentials: Boolean(credentials),
+      username: credentials && credentials.username,
+      appCredentialsMatch: expectedAppCredentials
+        ? hasExpectedAppCredentials(client, expectedAppCredentials.username, expectedAppCredentials.password)
+        : undefined,
+    };
+  } finally {
+    await client.close();
+  }
+}
+
+async function validateRotationUris({
+  adminUri,
+  appUri,
+  oldUri,
+  unauthUri,
+  username,
+  password,
+  oldUsername,
+}) {
+  const [admin, app, old, unauth] = await Promise.all([
+    inspectMongoUri(adminUri),
+    inspectMongoUri(appUri, { username, password }),
+    inspectMongoUri(oldUri),
+    inspectMongoUri(unauthUri),
+  ]);
+
+  if (!app.appCredentialsMatch) {
+    throw new Error('MONGO_APP_URI must contain the configured application credentials');
+  }
+  if (!old.hasCredentials || !old.username) {
+    throw new Error('MONGO_OLD_APP_URI must contain the previous application username and credentials');
+  }
+  if (!oldUsername) {
+    throw new Error('MONGO_OLD_APP_USERNAME is required for old credential verification');
+  }
+  if (old.username !== oldUsername) {
+    throw new Error('MONGO_OLD_APP_URI username must match MONGO_OLD_APP_USERNAME');
+  }
+  if (unauth.hasCredentials) {
+    throw new Error('MONGO_UNAUTH_URI must not contain credentials');
+  }
+
+  for (const [name, endpoint] of [
+    ['MONGO_APP_URI', app.endpoint],
+    ['MONGO_OLD_APP_URI', old.endpoint],
+    ['MONGO_UNAUTH_URI', unauth.endpoint],
+  ]) {
+    if (endpoint !== admin.endpoint) {
+      throw new Error(`${name} must use the same MongoDB endpoint as MONGO_ADMIN_URI`);
+    }
+  }
+}
+
+async function expectMongoFailure(operation, isExpectedFailure, description) {
+  let rejected = false;
+  let rejection;
+  try {
+    await operation();
+  } catch (error) {
+    rejected = true;
+    rejection = error;
+  }
+
+  if (!rejected) {
+    throw new Error(`${description} unexpectedly succeeded`);
+  }
+  if (!isExpectedFailure(rejection)) {
+    throw new Error(
+      `${description} verification was inconclusive: ${redactError(rejection)}`,
+      { cause: rejection }
+    );
+  }
+}
+
+async function revokeOldUserIfVerified({
+  newCredentialsVerified,
+  unauthenticatedAccessRejected,
+  oldCredentialsAuthenticationRejected,
+  dropUser,
+}) {
+  if (
+    newCredentialsVerified !== true
+    || unauthenticatedAccessRejected !== true
+    || oldCredentialsAuthenticationRejected !== true
+  ) {
+    throw new Error('Old MongoDB user revocation requires all credential checks to pass');
+  }
+  await dropUser();
+}
+
 async function connect(uri) {
   const client = new MongoClient(uri, {
     serverSelectionTimeoutMS: 10000,
@@ -48,18 +190,40 @@ async function provisionAndVerify() {
   const password = requireEnv('MONGO_APP_PASSWORD');
   const database = process.env.MONGO_APP_DATABASE || 'hackhub';
   const revokeOld = process.argv.includes('--revoke-old');
+  const oldUsername = process.env.MONGO_OLD_APP_USERNAME;
   const oldUri = process.env.MONGO_OLD_APP_URI;
   const unauthUri = process.env.MONGO_UNAUTH_URI;
   const evidenceDir = process.env.DB_ROTATION_EVIDENCE_DIR;
 
   validatePassword(password);
   const checks = [];
+  const verification = {
+    newCredentialsVerified: false,
+    unauthenticatedAccessRejected: false,
+    oldCredentialsAuthenticationRejected: false,
+  };
   if (!oldUri) {
     throw new Error('MONGO_OLD_APP_URI is required for credential-rejection verification');
   }
   if (!unauthUri) {
     throw new Error('MONGO_UNAUTH_URI is required for unauthenticated-access verification');
   }
+  if (!oldUsername) {
+    throw new Error('MONGO_OLD_APP_USERNAME is required for old credential verification');
+  }
+  if (revokeOld && oldUsername === username) {
+    throw new Error('MONGO_OLD_APP_USERNAME must differ from MONGO_APP_USERNAME');
+  }
+
+  await validateRotationUris({
+    adminUri,
+    appUri,
+    oldUri,
+    unauthUri,
+    username,
+    password,
+    oldUsername,
+  });
 
   const adminClient = await connect(adminUri, 'admin');
   try {
@@ -94,69 +258,67 @@ async function provisionAndVerify() {
 
     const appClient = await connect(appUri, 'application');
     try {
-      await appClient.db(database).collection('_db_security_probe').findOne({}, { projection: { _id: 1 } });
-      try {
-        await appClient.db('admin').command({ listDatabases: 1, nameOnly: true });
-        throw new Error('Application user can list databases; least privilege failed');
-      } catch (error) {
-        if (/least privilege failed/.test(error.message)) throw error;
-        console.log('PASS: application user cannot list cluster databases');
-        checks.push('cluster-database-listing-denied');
+      if (!hasExpectedAppCredentials(appClient, username, password)) {
+        throw new Error('MONGO_APP_URI must contain the configured application credentials');
       }
+      await appClient.db(database).collection('_db_security_probe').findOne({}, { projection: { _id: 1 } });
+      await expectMongoFailure(
+        () => appClient.db('admin').command({ listDatabases: 1, nameOnly: true }),
+        isMongoAuthorizationFailure,
+        'Application user cluster database listing'
+      );
+      console.log('PASS: application credentials are verified and cannot list cluster databases');
+      checks.push('cluster-database-listing-denied');
     } finally {
       await appClient.close().catch(() => {});
     }
+    verification.newCredentialsVerified = true;
 
-    if (unauthUri) {
-      const unauthClient = new MongoClient(unauthUri, {
-        serverSelectionTimeoutMS: 10000,
-        connectTimeoutMS: 10000,
-      });
-      try {
-        await unauthClient.connect();
-        try {
+    const unauthClient = new MongoClient(unauthUri, {
+      serverSelectionTimeoutMS: 10000,
+      connectTimeoutMS: 10000,
+    });
+    try {
+      await expectMongoFailure(
+        async () => {
+          await unauthClient.connect();
           await unauthClient.db(database).listCollections({}, { nameOnly: true }).toArray();
-          throw new Error('Unauthenticated database metadata access succeeded');
-        } catch (error) {
-          if (/metadata access succeeded/.test(error.message)) throw error;
-          console.log('PASS: unauthenticated database access is rejected');
-          checks.push('unauthenticated-access-rejected');
-        }
-      } finally {
-        await unauthClient.close().catch(() => {});
-      }
+        },
+        isMongoAccessDenied,
+        'Unauthenticated database access'
+      );
+      console.log('PASS: unauthenticated database access is rejected');
+      checks.push('unauthenticated-access-rejected');
+      verification.unauthenticatedAccessRejected = true;
+    } finally {
+      await unauthClient.close().catch(() => {});
     }
 
-    if (oldUri) {
-      const oldClient = new MongoClient(oldUri, {
-        serverSelectionTimeoutMS: 10000,
-        connectTimeoutMS: 10000,
-      });
-      try {
-        await oldClient.connect();
-        await oldClient.db(database).collection('_db_security_probe').findOne({}, { projection: { _id: 1 } });
-        throw new Error('Old application credential still has database access');
-      } catch (error) {
-        if (/still has database access/.test(error.message)) throw error;
-        console.log('PASS: old application credential is rejected');
-        checks.push('old-credential-rejected');
-      } finally {
-        await oldClient.close().catch(() => {});
-      }
+    const oldClient = new MongoClient(oldUri, {
+      serverSelectionTimeoutMS: 10000,
+      connectTimeoutMS: 10000,
+    });
+    try {
+      await expectMongoFailure(
+        async () => {
+          await oldClient.connect();
+          await oldClient.db(database).collection('_db_security_probe').findOne({}, { projection: { _id: 1 } });
+        },
+        isMongoAuthenticationFailure,
+        'Old application credential authentication'
+      );
+      console.log('PASS: old application credential is rejected by MongoDB authentication');
+      checks.push('old-credential-rejected');
+      verification.oldCredentialsAuthenticationRejected = true;
+    } finally {
+      await oldClient.close().catch(() => {});
     }
 
     if (revokeOld) {
-      if (!oldUri || !unauthUri) {
-        throw new Error('--revoke-old requires MONGO_OLD_APP_URI and MONGO_UNAUTH_URI verification');
-      }
-      const oldUsername = process.env.MONGO_OLD_APP_USERNAME;
-      if (!oldUsername) {
-        throw new Error('--revoke-old requires MONGO_OLD_APP_USERNAME');
-      }
-      if (oldUsername === username) {
-        throw new Error('MONGO_OLD_APP_USERNAME must differ from MONGO_APP_USERNAME');
-      }
-      await db.command({ dropUser: oldUsername });
+      await revokeOldUserIfVerified({
+        ...verification,
+        dropUser: () => db.command({ dropUser: oldUsername }),
+      });
       console.log(`PASS: revoked old MongoDB user ${oldUsername}`);
       checks.push(`old-user-revoked-${oldUsername}`);
     }
@@ -200,7 +362,15 @@ if (require.main === module) {
 }
 
 module.exports = {
+  expectMongoFailure,
+  hasExpectedAppCredentials,
   isLeastPrivilegeRoles,
+  isMongoAccessDenied,
+  isMongoAuthenticationFailure,
+  isMongoAuthorizationFailure,
+  mongoEndpointKey,
   redactError,
+  revokeOldUserIfVerified,
+  validateRotationUris,
   validatePassword,
 };

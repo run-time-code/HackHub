@@ -10,11 +10,62 @@ function requireEnv(name) {
   return value;
 }
 
-async function cleanupTestDatabase() {
-  const uri = requireEnv('MONGO_TEST_CLEANUP_URI');
-  const confirmedName = requireEnv('TEST_DATABASE_NAME');
-  const confirmation = requireEnv('TEST_DATABASE_CONFIRMATION');
+function normalizeEndpoint(value) {
+  let rest = String(value || '').trim();
+  if (rest.includes('://')) {
+    rest = rest.split('://')[1];
+  }
+  return rest
+    .split('/')[0]
+    .split('?')[0]
+    .split('@')
+    .pop()
+    .trim()
+    .toLowerCase();
+}
 
+function endpointSet(value) {
+  const endpoints = new Set();
+  const source = String(value || '').trim();
+  const hostSource = source.includes('://')
+    ? source.split('://')[1].split('/')[0].split('?')[0].split('@').pop()
+    : source;
+
+  for (const endpoint of hostSource.split(',')) {
+    const normalized = normalizeEndpoint(endpoint);
+    if (normalized) {
+      endpoints.add(normalized);
+    }
+  }
+  return endpoints;
+}
+
+function databaseNameFromUri(value) {
+  const rest = String(value || '').split('://')[1];
+  if (!rest) {
+    return '';
+  }
+  const slash = rest.indexOf('/');
+  if (slash < 0) {
+    return '';
+  }
+  return rest
+    .slice(slash + 1)
+    .split('?')[0]
+    .split('/')[0]
+    .trim();
+}
+
+function validateTestDatabaseCleanup({
+  uri,
+  confirmedName,
+  confirmation,
+  productionUri,
+  testEndpointAllowlist,
+}) {
+  if (!testEndpointAllowlist || !String(testEndpointAllowlist).trim()) {
+    throw new Error('MONGO_TEST_ENDPOINT_ALLOWLIST is required');
+  }
   if (confirmation !== `drop-${confirmedName}`) {
     throw new Error('Set TEST_DATABASE_CONFIRMATION=drop-<database-name>');
   }
@@ -25,15 +76,49 @@ async function cleanupTestDatabase() {
     throw new Error('Refusing to drop a production-named database');
   }
 
-  if (process.env.MONGO_PRODUCTION_URI) {
-    const endpoint = (value) => {
-      const rest = String(value).split('://')[1] || '';
-      return rest.split('@').pop().split('/')[0].split('?')[0];
-    };
-    if (endpoint(uri) === endpoint(process.env.MONGO_PRODUCTION_URI)) {
+  const uriEndpoints = endpointSet(uri);
+  if (uriEndpoints.size === 0) {
+    throw new Error('MONGO_TEST_CLEANUP_URI must include an explicit MongoDB endpoint');
+  }
+  const allowedEndpoints = endpointSet(testEndpointAllowlist);
+  if (allowedEndpoints.size === 0) {
+    throw new Error('MONGO_TEST_ENDPOINT_ALLOWLIST must contain explicit endpoint hosts');
+  }
+  for (const endpoint of uriEndpoints) {
+    if (!allowedEndpoints.has(endpoint)) {
+      throw new Error('Refusing to connect test cleanup outside the explicit test endpoint allowlist');
+    }
+  }
+
+  const productionEndpoints = endpointSet(productionUri);
+  for (const endpoint of uriEndpoints) {
+    if (productionEndpoints.has(endpoint)) {
       throw new Error('Refusing to connect test cleanup to the production endpoint');
     }
   }
+
+  const uriDatabase = databaseNameFromUri(uri);
+  if (!uriDatabase || uriDatabase !== confirmedName) {
+    throw new Error('Refusing to drop: the cleanup URI database must match TEST_DATABASE_NAME');
+  }
+
+  return true;
+}
+
+async function cleanupTestDatabase() {
+  const uri = requireEnv('MONGO_TEST_CLEANUP_URI');
+  const confirmedName = requireEnv('TEST_DATABASE_NAME');
+  const confirmation = requireEnv('TEST_DATABASE_CONFIRMATION');
+  const productionUri = requireEnv('MONGO_PRODUCTION_URI');
+  const testEndpointAllowlist = requireEnv('MONGO_TEST_ENDPOINT_ALLOWLIST');
+
+  validateTestDatabaseCleanup({
+    uri,
+    confirmedName,
+    confirmation,
+    productionUri,
+    testEndpointAllowlist,
+  });
 
   const client = new MongoClient(uri, {
     serverSelectionTimeoutMS: 10000,
@@ -59,4 +144,9 @@ if (require.main === module) {
   });
 }
 
-module.exports = { cleanupTestDatabase };
+module.exports = {
+  cleanupTestDatabase,
+  endpointSet,
+  normalizeEndpoint,
+  validateTestDatabaseCleanup,
+};

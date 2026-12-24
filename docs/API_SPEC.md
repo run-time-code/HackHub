@@ -41,7 +41,9 @@ same API host.
 `preferences.interests` is optional and accepts at most 10 non-empty strings
 of up to 80 characters each. `preferences.preferredMode` is optional and must
 be `online`, `offline`, or `hybrid`. These fields support recommendation
-matching; they are not sent to sponsors.
+matching; they are not sent to sponsors. Other preference keys are retained
+for backward compatibility with existing documents and clients; they are not
+validated or used by recommendation matching.
 
 The only account roles are `student` and `admin`. Registration creates a
 `student` account by default. `role` is returned by `/users/me`, but is not an

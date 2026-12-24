@@ -4,7 +4,7 @@
     "title": "Protected endpoint rejects anonymous access",
     "severity": "info",
     "verdict": "PASS",
-    "detail": "GET /users/me unauthenticated -> 401"
+    "detail": "GET /workspace unauthenticated -> 401"
   },
   {
     "id": "AUTH-02",
@@ -144,7 +144,7 @@
     "title": "Public profile does not expose private account fields",
     "severity": "high",
     "verdict": "PASS",
-    "detail": "GET /users/public/6b0292f43467d682420bdf80 -> 200, leaked keys=none"
+    "detail": "GET /workspace/6b0292f43467d682420bdf80 -> 200, leaked keys=none"
   },
   {
     "id": "DATA-02",
@@ -165,14 +165,14 @@
     "title": "Profile update cannot escalate role or account flags",
     "severity": "critical",
     "verdict": "PASS",
-    "detail": "PUT /users/me with role=admin -> 400; resulting role=None, emailVerified=None"
+    "detail": "PUT /workspace with role=admin -> 400; resulting role=None, emailVerified=None"
   },
   {
     "id": "MASS-02",
     "title": "Skill update rejects prototype-pollution keys",
     "severity": "medium",
     "verdict": "NOTE",
-    "detail": "PUT /users/me/skills with '__proto__' -> 404 {\"success\":false,\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"Route PUT /api/users/me/skills not found\"},\""
+    "detail": "PUT /workspace/skills with '__proto__' -> 404 {\"success\":false,\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"Route PUT /api/workspace/skills not found\"},\""
   },
   {
     "id": "MASS-03",

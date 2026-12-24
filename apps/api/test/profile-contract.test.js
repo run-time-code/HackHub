@@ -140,35 +140,52 @@ describe('profile contract', () => {
     });
   });
 
-  it('enforces typed recommendation preferences on the user model', async () => {
-    const invalidPreferences = [
-      { preferredMode: 'onsite' },
-      { interests: Array.from({ length: 11 }, (_, index) => `interest-${index}`) },
-      { interests: ['unsafe\u0001interest'] },
-    ];
-
-    for (const preferences of invalidPreferences) {
-      const candidate = new User({
-        name: 'Invalid Preferences',
-        email: 'invalid-preferences@test.com',
-        preferences,
-      });
-      await assert.rejects(candidate.validate(), mongoose.Error.ValidationError);
-    }
-
-    const strictPreferences = new User({
-      name: 'Strict Preferences',
-      email: 'strict-preferences@test.com',
+  it('preserves compatible recommendation preference keys', async () => {
+    const compatiblePreferences = new User({
+      name: 'Compatible Preferences',
+      email: 'compatible-preferences@test.com',
       preferences: { interests: ['AI'], isAdmin: true },
     });
-    assert.equal(strictPreferences.preferences.isAdmin, undefined);
+    assert.equal(compatiblePreferences.preferences.isAdmin, true);
     const arbitraryKey = await put('/users/me', {
       preferences: { interests: ['AI'], arbitraryStoredKey: 'unexpected' },
     });
-    assert.equal(arbitraryKey.res.status, 400);
+    assert.equal(arbitraryKey.res.status, 200);
     assert.equal(
       (await User.findById(user._id)).preferences.arbitraryStoredKey,
-      undefined
+      'unexpected'
+    );
+  });
+
+  it('preserves unknown legacy preferences across profile and preference updates', async () => {
+    const legacyPreferences = {
+      interests: ['AI'],
+      preferredMode: 'hybrid',
+      legacyClientOptions: { compactCards: true },
+      onboardingRevision: 2,
+    };
+    await User.updateOne(
+      { _id: user._id },
+      { $set: { preferences: legacyPreferences } }
+    );
+
+    const unrelatedUpdate = await put('/users/me', { bio: 'Updated bio' });
+    assert.equal(unrelatedUpdate.res.status, 200);
+    assert.deepEqual((await User.findById(user._id)).preferences, legacyPreferences);
+
+    const preferenceUpdate = await put('/users/me', {
+      preferences: { interests: ['Climate'], futureClientFlag: true },
+    });
+    assert.equal(preferenceUpdate.res.status, 200);
+    assert.deepEqual(preferenceUpdate.body.user.preferences, {
+      interests: ['Climate'],
+      legacyClientOptions: { compactCards: true },
+      onboardingRevision: 2,
+      futureClientFlag: true,
+    });
+    assert.deepEqual(
+      (await User.findById(user._id)).preferences,
+      preferenceUpdate.body.user.preferences
     );
   });
 

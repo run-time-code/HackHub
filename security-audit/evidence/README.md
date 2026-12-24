@@ -8,23 +8,31 @@ This directory holds the audit's raw artifacts. Read it with three rules:
    the raw artifact wins.
 2. **Every claim must point here.** A report claim that cannot be traced to a
    file in this table is unsupported and must be removed or re-run.
-3. **Nothing here contains live credentials.** Values were redacted for
-   `SEC-02`; secrets are supplied through environment variables at runtime.
-   Redaction changes are marked in the affected files.
+3. **This directory is not a clean-history attestation.** Current artifacts
+   contain redactions, but historical commits and remote caches may retain
+   previously exposed values. Do not copy raw values into reports.
 
 ## Environment
 
 | Item | Value |
 |---|---|
-| Host | Local audit workstation (`senthil`), repo at `~/Downloads/OpenSource/HackHub` |
+| Host | Local audit workstation; identity and original repository path withheld |
 | API | `http://127.0.0.1:5000/api`, Node/Express, `NODE_ENV=development` |
 | Web | Vite dev server `0.0.0.0:5173` |
 | Database | Local MongoDB `127.0.0.1:27017`, database `hackhub`, no authentication |
 | Capture window | 21–22 November 2026 |
 | Not covered | Production deployment, TLS on a production URL, mobile, background jobs |
 
-Absolute local paths are deliberately not recorded in tracked evidence
-(`PRIV-01`).
+Personal home roots are redacted in tracked evidence; generic workspace
+locations may remain to preserve artifact provenance (`PRIV-01`).
+
+A bounded literal scan found no confirmed public-routable IP addresses in
+tracked evidence; initial matches were browser/tool version strings or
+serialization artifacts. Local test endpoints remain in the evidence.
+Email-like values in Gitleaks metadata, a test-sender report line, and Trivy
+author/committer metadata were redacted while preserving the records. Three
+seed-fixture addresses and public vendor-license contact text remain. No
+complete person-level PII review has been completed.
 
 ## Application changes after this evidence capture (added 2026-12-02)
 
@@ -91,24 +99,49 @@ supported.
 
 ## Secret scan (SEC-02)
 
-Current working tree (tracked files, excluding ignored tools and `codeql-db`):
+**Current local worktree and refs scan: not run (2026-12-19).** The Gitleaks
+CLI and the ignored `security-audit/tools/gitleaks` binary are unavailable in
+this checkout. No scan result for current local changes or available Git
+branches is claimed.
+An ignored, untracked local `data_importer/.env` was observed but not opened
+or scanned; keep it out of Git and review it privately.
 
-```bash
-security-audit/tools/gitleaks detect --no-git --source <copy-of-tracked-files> --redact -v
-# -> no leaks found (4.44 MB scanned)
-```
+The existing `.github/workflows/ci.yml` Gitleaks job runs on pull requests
+targeting `main` or `develop`, fetches full history (`fetch-depth: 0`), and
+uses `gitleaks detect --source . --redact --verbose`. PR #41 is covered when
+its remote head is updated and CI executes. This will not include the current
+uncommitted local changes until they are pushed through the normal PR flow.
 
-Vendored tools trip generic-entropy rules (78 matches, e.g.
-`tools/testssl/testssl.sh` variable names). Those files are ignored,
-re-downloadable binaries, not project data.
+The latest available full-history scan is GitHub Actions run 137 for PR #41,
+commit `5aa77577778b46e487d48bbe22d591d0e07b62d6`, using Gitleaks 8.28.0. It
+failed with nine historical matches: six `jwt` detections across four expired
+JWTs and three duplicate `generic-api-key` rule hits on the same
+JWT-shaped values in `seed.json`. The paths and line numbers are recorded in
+`db-security-operations.md`; no secret values are reproduced here.
 
-Still outstanding, because both need accounts or repository write access:
+Archived Gitleaks evidence separately records one historical
+`data_importer/.env:1` finding. The audit report identifies a Brabble API key
+and MongoDB URI there; rotation and GitHub history/cache purge are unverified.
+The current dirty worktree cannot be scanned by that remote result because it
+has not been committed or pushed.
+
+Personal home-root prefixes in tracked evidence/report files were redacted on
+2026-12-18 while retaining repository-relative evidence paths where possible.
+This redaction does not remove matching commits from Git history.
+During the 2026-12-19 review, all 58 tracked evidence/report files were
+readable as UTF-8, and 18 JSON/SARIF documents plus 2 JSONL artifacts parsed
+successfully. Parsing success does not establish that the artifacts contain
+no secrets.
+
+Still outstanding:
 
 - rotate the historical `BRABBLE_API_KEY` and the Atlas/Cloudinary/Resend/OAuth
   credentials (`SEC-01`);
-- purge the secret from Git history and enable GitHub secret scanning;
-- delete the `codeql-db` page dumps that contain 4 redacted generic-key
-  matches.
+- verify the historical MongoDB credential is rotated and rejected;
+- obtain explicit owner approval before any Git-history/cache purge and enable
+  GitHub secret scanning;
+- review any private/local `codeql-db` artifacts separately. They are ignored
+  and were not accessed or deleted during this task.
 
 ## Known traceability gaps
 

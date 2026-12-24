@@ -1,6 +1,5 @@
 
 const mongoose = require("mongoose");
-const { hasControlCharacters } = require("../src/utils/stringValidation");
 
 const pastHackathonSchema = new mongoose.Schema(
     {
@@ -27,35 +26,6 @@ const pastHackathonSchema = new mongoose.Schema(
     },
     {
         _id: false
-    }
-);
-
-const recommendationPreferencesSchema = new mongoose.Schema(
-    {
-        interests: {
-            type: [{ type: String, trim: true, maxlength: 80 }],
-            default: undefined,
-            validate: {
-                validator(values) {
-                    return values === undefined || (
-                        values.length <= 10 &&
-                        values.every((value) =>
-                            value.length > 0 && !hasControlCharacters(value)
-                        )
-                    );
-                },
-                message: "Recommendation interests must contain at most 10 non-empty values"
-            }
-        },
-        preferredMode: {
-            type: String,
-            enum: ["online", "offline", "hybrid"],
-            default: undefined
-        }
-    },
-    {
-        _id: false,
-        strict: true
     }
 );
 
@@ -225,7 +195,7 @@ const userSchema = new mongoose.Schema(
         },
 
         preferences: {
-            type: recommendationPreferencesSchema,
+            type: mongoose.Schema.Types.Mixed,
             default: () => ({})
         },
 

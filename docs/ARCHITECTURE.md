@@ -104,12 +104,14 @@ not accept role changes, and there is no self-service role-management route.
 Admin endpoints use the existing `requireRole("admin")` guard. The current
 system does not define organizer or other account roles.
 
-Recommendation preferences are stored as a typed `User.preferences`
-subdocument: `interests` is an optional list of at most 10 non-empty strings
-(80 characters each), and `preferredMode` is one of `online`, `offline`, or
-`hybrid`. Recommendation matching uses skills, interests and preferred mode;
-sponsored matching additionally requires current explicit consent and remains
-separate from organic ranking.
+Recommendation preferences are stored in the `Mixed` `User.preferences`
+object so older documents and client-specific keys survive schema and profile
+updates. The API validates the recognized keys: `interests` is an optional
+list of at most 10 non-empty strings (80 characters each), and `preferredMode`
+is one of `online`, `offline`, or `hybrid`. Unknown keys are retained but are
+not used for ranking. Recommendation matching uses skills, interests and
+preferred mode; sponsored matching additionally requires current explicit
+consent and remains separate from organic ranking.
 
 ## Data model (Mongoose)
 
@@ -138,8 +140,11 @@ both (`id` and `slug`) so clients never guess.
 
 ## Deployment
 
-- **API**: Render web service built from `apps/api/Dockerfile` via `render.yaml`
-  (staging on `develop`, production on `main`). See [staging.md](staging.md) and
+- **API**: The checked-in staging blueprint uses Render's native Node runtime
+  from `render.yaml`; `apps/api/Dockerfile` is a standalone container build
+  and is not referenced by that blueprint. Production deployment is triggered
+  through Render's API, so its provider-side build configuration is not
+  established by this file. See [staging.md](staging.md) and
   [production-operations.md](production-operations.md).
 - **Web**: Vercel builds `apps/web` from the repo root (`vercel.json`).
 - **Database**: MongoDB Atlas (separate staging and production clusters).

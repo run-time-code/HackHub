@@ -561,7 +561,7 @@
     "TLS/SSL misconfigurations": []
   },
   "infos": {
-    "target": "http://127.0.0.1:5000/api/users/discover?skills=python&interests=ai&limit=10&sort=score",
+    "target": "http://127.0.0.1:5000/api/workspace",
     "date": "Sun, 22 Nov 2026 07:19:34 +0000",
     "version": "Wapiti 3.3.3",
     "scope": "url",

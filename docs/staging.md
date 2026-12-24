@@ -6,7 +6,7 @@ automatically. Weekly Demos run on staging.
 | Piece     | Target                        | Source of truth                    |
 |-----------|-------------------------------|------------------------------------|
 | Frontend  | Vercel (preview/staging)      | `apps/web/`, `vercel.json`         |
-| API       | Render web service            | `render.yaml`, `apps/api/Dockerfile` |
+| API       | Render web service (Node runtime) | `render.yaml`, `.github/workflows/deploy-staging.yml` |
 | Database  | MongoDB Atlas (staging)       | connection string in Render env    |
 | Pipeline  | GitHub Actions                | `.github/workflows/deploy-staging.yml` |
 

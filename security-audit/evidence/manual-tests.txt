@@ -3,7 +3,7 @@
 # Secret values, cookies/tokens and stack frames have been redacted for SEC-02.
 
 [PASS] AUTH-01 (info) Protected endpoint rejects anonymous access
-    GET /users/me unauthenticated -> 401
+    GET /workspace unauthenticated -> 401
 
 [PASS] AUTH-02 (info) Saved list rejects anonymous access
     GET /saved unauthenticated -> 401
@@ -63,7 +63,7 @@
     As Bob DELETE /teams/6b0292f53467d682420bdf8a -> 403
 
 [PASS] DATA-01 (high) Public profile does not expose private account fields
-    GET /users/public/6b0292f43467d682420bdf80 -> 200, leaked keys=none
+    GET /workspace/6b0292f43467d682420bdf80 -> 200, leaked keys=none
 
 [PASS] DATA-02 (medium) Hidden hackathon is not retrievable by id
     GET /hackathons/6b0292f4d9fe5ce36bd23a18 (isHidden=true) -> 404
@@ -72,10 +72,10 @@
     GET /hackathons -> titles=['AUDIT Hackathon Alpha', 'AUDIT Hackathon Beta']
 
 [PASS] MASS-01 (critical) Profile update cannot escalate role or account flags
-    PUT /users/me with role=admin -> 400; resulting role=None, emailVerified=None
+    PUT /workspace with role=admin -> 400; resulting role=None, emailVerified=None
 
 [NOTE] MASS-02 (medium) Skill update rejects prototype-pollution keys
-    PUT /users/me/skills with '__proto__' -> 404 {"success":false,"error":{"code":"NOT_FOUND","message":"Route PUT /api/users/me/skills not found"},"
+    PUT /workspace/skills with '__proto__' -> 404 {"success":false,"error":{"code":"NOT_FOUND","message":"Route PUT /api/workspace/skills not found"},"
 
 [PASS] MASS-03 (high) JSON __proto__ payload does not pollute responses
     body __proto__.isAdmin sent -> PUT 400; later GET /hackathons contains isAdmin=False

@@ -122,10 +122,12 @@ CSRF protection. Sponsored placements must have a visible sponsor name.
 
 ### User attributes and roles
 
-Profiles keep recommendation inputs in `preferences`: `interests` accepts up
-to 10 non-empty strings (80 characters each), and `preferredMode` accepts
-`online`, `offline`, or `hybrid`. Existing profile skills and skill-proficiency
-attributes remain available to the organic and sponsored ranking flows.
+Profiles keep recommendation inputs in a backward-compatible `preferences`
+object. The API validates `interests` (up to 10 non-empty strings, 80
+characters each) and `preferredMode` (`online`, `offline`, or `hybrid`), while
+retaining unknown existing/client-specific preference keys across updates.
+Existing profile skills and skill-proficiency attributes remain available to
+the organic and sponsored ranking flows.
 
 The current account roles are `student` and `admin`. New registrations use the
 `student` default; profile updates cannot change `role`, and there is no
@@ -155,7 +157,8 @@ Same variable names in every environment — only the values change.
 
 ### Docker
 
-Production image (build context is the repository root):
+Standalone API image (build context is the repository root; the current Render
+blueprint uses the native Node runtime, not this Dockerfile):
 
 ```sh
 docker build -f apps/api/Dockerfile -t hackhub-api .

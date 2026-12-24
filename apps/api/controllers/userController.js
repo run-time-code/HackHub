@@ -382,7 +382,23 @@ const {
         }
 
         if (preferences !== undefined) {
-            user.preferences = preferences;
+            const existingPreferences = plainObject(user.preferences);
+            const preservedPreferences =
+                existingPreferences &&
+                typeof existingPreferences === "object" &&
+                !Array.isArray(existingPreferences)
+                    ? Object.fromEntries(
+                        Object.entries(existingPreferences).filter(
+                            ([key]) => !["interests", "preferredMode"].includes(key)
+                        )
+                    )
+                    : {};
+
+            user.preferences = {
+                ...preservedPreferences,
+                ...preferences
+            };
+            user.markModified("preferences");
         }
 
         if (availability !== undefined) {
@@ -575,7 +591,10 @@ const uploadAvatar = async (req, res) => {
 
         if (previousPublicId && previousPublicId !== result.public_id) {
             try {
-                await cloudinary.uploader.destroy(previousPublicId, { resource_type: "image" });
+                await cloudinary.uploader.destroy(previousPublicId, {
+                    resource_type: "image",
+                    invalidate: true
+                });
             } catch (cleanupError) {
                 logUserOperationFailure("previous_avatar_cleanup", cleanupError);
             }
@@ -609,7 +628,8 @@ const removeAvatar = async (req, res) => {
                 });
             }
             const result = await cloudinary.uploader.destroy(user.avatarPublicId, {
-                resource_type: "image"
+                resource_type: "image",
+                invalidate: true
             });
             if (!["ok", "not found"].includes(result?.result)) {
                 return res.status(502).json({
