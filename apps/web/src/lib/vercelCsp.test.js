@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { buildCsp } from "../../../../scripts/configure-vercel-csp.mjs";
+import {
+  buildCsp,
+  resolveApiBaseUrl,
+} from "../../../../scripts/configure-vercel-csp.mjs";
 import {
   validateHeaders,
   verifyDeploymentHeaders,
@@ -21,6 +24,12 @@ const securityHeaders = vercelConfig.headers
   }, {});
 
 describe("Vercel Content Security Policy configuration", () => {
+  it("falls back to the frontend's local API default", () => {
+    expect(resolveApiBaseUrl({})).toBe("http://localhost:5000/api");
+    expect(resolveApiBaseUrl({ VITE_API_URL: "https://api.example.com/api" }))
+      .toBe("https://api.example.com/api");
+  });
+
   it("allows only the configured API origin and Cloudinary avatars", () => {
     expect(buildCsp("https://api.example.com/api", policy)).toBe(
       "default-src 'self'; script-src 'self'; style-src 'self'; " +

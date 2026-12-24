@@ -1,6 +1,12 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
+export function resolveApiBaseUrl(env = process.env) {
+  return env.VITE_API_BASE_URL ||
+    env.VITE_API_URL ||
+    "http://localhost:5000/api";
+}
+
 export function buildCsp(apiBaseUrl, currentPolicy) {
   let apiUrl;
   try {
@@ -30,8 +36,7 @@ export function buildCsp(apiBaseUrl, currentPolicy) {
 }
 
 async function main() {
-  const apiBaseUrl = process.env.VITE_API_BASE_URL;
-  if (!apiBaseUrl) throw new Error("VITE_API_BASE_URL is required to configure the Vercel CSP.");
+  const apiBaseUrl = resolveApiBaseUrl();
 
   const configPath = fileURLToPath(new URL("../vercel.json", import.meta.url));
   const config = JSON.parse(await readFile(configPath, "utf8"));
