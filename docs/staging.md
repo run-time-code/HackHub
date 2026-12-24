@@ -60,7 +60,7 @@ after inactivity can take ~1 minute. The workflow's health-wait loop
 3. Production branch: `main`. All other branches (including `develop`)
    get preview URLs automatically — the `develop` preview URL IS the
    staging frontend.
-4. Set `VITE_API_BASE_URL=https://<staging-api>` in the Vercel Preview
+4. Set `VITE_API_BASE_URL=https://<staging-api>/api` in the Vercel Preview
    environment. Preview builds must use the API origin they are intended to
    call.
 5. For CLI deploys from the workflow, create tokens and store them as
