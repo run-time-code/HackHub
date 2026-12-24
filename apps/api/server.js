@@ -28,6 +28,7 @@ const dashboardRoutes = require("./routes/dashboardRoutes");
 const adminHackathonRoutes = require("./routes/adminHackathonRoutes");
 const adminUserRoutes = require("./routes/adminUserRoutes");
 const adminReportRoutes = require("./routes/adminReportRoutes");
+const { doubleCsrfProtection } = require("./middleware/csrfMiddleware");
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -84,9 +85,9 @@ app.use("/api/saved-hackathons", savedHackathonRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 
-app.use("/api/admin/hackathons", adminHackathonRoutes);
-app.use("/api/admin/users", adminUserRoutes);
-app.use("/api/admin/reports", adminReportRoutes);
+app.use("/api/admin/hackathons", doubleCsrfProtection, adminHackathonRoutes);
+app.use("/api/admin/users", doubleCsrfProtection, adminUserRoutes);
+app.use("/api/admin/reports", doubleCsrfProtection, adminReportRoutes);
 // Health check.
 app.get("/", (req, res) => {
     res.json({

@@ -89,6 +89,10 @@ function startBackgroundJobs() {
 // The legacy auth/profile models and the new src models share this
 // connection (models register themselves on require).
 async function start() {
+  if (!config.mongoUri) {
+    throw new Error('MONGODB_URI must be configured before starting the API');
+  }
+
   await mongoose.connect(config.mongoUri, {
     serverSelectionTimeoutMS: 5000,
     maxPoolSize: config.mongoMaxPoolSize,
