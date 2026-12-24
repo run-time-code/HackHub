@@ -1,4 +1,5 @@
 const User = require("../models/User");
+const cloudinary = require("../config/cloudinary");
 const {
     suspendUserSideEffects,
     purgeUserRows
@@ -59,6 +60,25 @@ const purgeDeletedAccounts = async () => {
     };
 
     for (const { _id } of deletedUsers) {
+
+        const user = await User.findById(_id)
+            .select("avatarPublicId")
+            .lean();
+
+        if (user?.avatarPublicId) {
+            const result = await cloudinary.uploader.destroy(
+                user.avatarPublicId,
+                {
+                    resource_type: "image",
+                    invalidate: true
+                }
+            );
+
+            if (!["ok", "not found"].includes(result?.result)) {
+                throw new Error("Avatar cleanup failed; account purge will be retried");
+            }
+        }
+
         await suspendUserSideEffects(_id);
 
         const rows = await purgeUserRows(_id);
@@ -79,6 +99,7 @@ const purgeDeletedAccounts = async () => {
 
         result.deletedAccounts += removed.deletedCount || 0;
     }
+
 
     return result;
 };

@@ -74,6 +74,8 @@ describe('calendar, reminders, saved hackathons and account settings', () => {
     mongo = await MongoMemoryServer.create();
     await mongoose.connect(mongo.getUri());
 
+    await Reminder.init();
+
     user = await User.create({
       name: 'Calendar Owner',
       email: 'owner@test.com',

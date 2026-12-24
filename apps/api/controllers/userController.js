@@ -4,6 +4,7 @@ const User = require("../models/User");
 const skillTaxonomy = require("../utils/skillTaxonomy");
 const { updateProfileSchema, updateSkillsSchema} = require("../validators/userValidator");
 const cloudinary = require("../config/cloudinary");
+const { hasAllowedImageSignature, stripImageMetadata } = require("../utils/imageValidation");
 const {
     accessCookieOptions,
     refreshCookieOptions
@@ -433,6 +434,12 @@ const uploadAvatar = async (req, res) => {
             });
         }
 
+        if (!hasAllowedImageSignature(req.file)) {
+            return res.status(400).json({
+                message: "Avatar content must be a valid JPEG, PNG, or WebP image"
+            });
+        }
+
         if (!cloudinaryConfigured()) {
             return res.status(503).json({
                 message: "Avatar storage is not configured. Set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET."
@@ -447,13 +454,25 @@ const uploadAvatar = async (req, res) => {
             });
         }
         const previousPublicId = user.avatarPublicId;
+        let sanitizedBuffer;
+        try {
+            sanitizedBuffer = await stripImageMetadata(req.file.buffer);
+        } catch {
+            return res.status(400).json({
+                message: "Avatar content must be a valid JPEG, PNG, or WebP image"
+            });
+        }
 
         const result = await new Promise((resolve, reject) => {
             const stream = cloudinary.uploader.upload_stream(
                 {
                     folder: "hackhub/avatars",
                     resource_type: "image",
-                    allowed_formats: ["jpg", "jpeg", "png", "webp"]
+                    allowed_formats: ["jpg", "jpeg", "png", "webp"],
+                    discard_original_filename: true,
+                    overwrite: false,
+                    invalidate: true,
+                    unique_filename: true
                 },
                 (error, result) => {
                     if (error) {
@@ -464,7 +483,7 @@ const uploadAvatar = async (req, res) => {
                 }
             );
 
-            stream.end(req.file.buffer);
+            stream.end(sanitizedBuffer);
         });
 
         if (!result?.secure_url || !result?.public_id) {
@@ -480,7 +499,10 @@ const uploadAvatar = async (req, res) => {
 
         if (previousPublicId && previousPublicId !== result.public_id) {
             try {
-                await cloudinary.uploader.destroy(previousPublicId, { resource_type: "image" });
+                await cloudinary.uploader.destroy(previousPublicId, {
+                    resource_type: "image",
+                    invalidate: true
+                });
             } catch (cleanupError) {
                 logUserOperationFailure("previous_avatar_cleanup", cleanupError);
             }
@@ -514,7 +536,8 @@ const removeAvatar = async (req, res) => {
                 });
             }
             const result = await cloudinary.uploader.destroy(user.avatarPublicId, {
-                resource_type: "image"
+                resource_type: "image",
+                invalidate: true
             });
             if (!["ok", "not found"].includes(result?.result)) {
                 return res.status(502).json({

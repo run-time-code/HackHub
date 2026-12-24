@@ -16,6 +16,7 @@ coverage/
 .env.*.local
 .env.*
 !**/.env.example
+!**/.env.mongo.example
 !**/.env.staging.example
 !**/.env.production.example
 
@@ -69,3 +70,4 @@ postman/
 turbo/
 .turbo/
 .claude/
+audit-report.json
