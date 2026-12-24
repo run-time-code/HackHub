@@ -861,8 +861,9 @@ const forgotPassword = async (req, res) => {
     } catch (error) {
         logAuthFailure("forgot_password", error);
 
-        return res.status(500).json({
-            message: "Server error"
+        return res.status(200).json({
+            message:
+                "If the account exists, a password reset email has been sent"
         });
     }
 };
