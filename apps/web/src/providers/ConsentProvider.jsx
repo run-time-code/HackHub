@@ -132,7 +132,8 @@ export function ConsentProvider({ children }) {
               <strong>Analytics</strong>
               <p>
                 Anonymous product events — pages visited, teams created, requests
-                accepted. No advertising profiles, ever.
+                accepted. Analytics consent is separate from the optional sponsored
+                recommendations preference in account settings.
               </p>
             </div>
             <Switch

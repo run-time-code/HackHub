@@ -1,0 +1,36 @@
+{
+  "note": "Secret values (passwords, cookies, CSRF tokens, access/refresh tokens, request bodies) were removed for SEC-02. Only fixture identifiers and status codes are retained.",
+  "hackathons": [
+    {
+      "id": "6b0292f4d9fe5ce36bd23a16",
+      "title": "AUDIT Hackathon Alpha"
+    },
+    {
+      "id": "6b0292f4d9fe5ce36bd23a17",
+      "title": "AUDIT Hackathon Beta"
+    },
+    {
+      "id": "6b0292f4d9fe5ce36bd23a18",
+      "title": "AUDIT Hackathon Hidden"
+    }
+  ],
+  "users": {
+    "alice": {
+      "email": "alice@audit.local"
+    },
+    "bob": {
+      "email": "bob@audit.local"
+    },
+    "admin": {
+      "email": "admin@audit.local"
+    }
+  },
+  "teamId": "6b0292f53467d682420bdf8a",
+  "hiddenHackathonId": "6b0292f4d9fe5ce36bd23a18",
+  "statuses": {
+    "joinRequest": 201,
+    "saved": 201,
+    "reminder": 400,
+    "adminLogin": 200
+  }
+}

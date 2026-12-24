@@ -7,6 +7,7 @@ const config = require('./config');
 const logger = require('./utils/logger');
 const { withJobLock } = require('./utils/jobLock');
 const { JobLock } = require('./models/jobLock');
+const { Reminder } = require('./models/reminder');
 const createApp = require('./app');
 const { purgeDeletedAccounts } = require('../utils/accountPurge');
 const { processDueReminders, TIME_ZONE } = require('./services/reminderScheduler');
@@ -89,6 +90,10 @@ function startBackgroundJobs() {
 // The legacy auth/profile models and the new src models share this
 // connection (models register themselves on require).
 async function start() {
+  if (!config.mongoUri) {
+    throw new Error('MONGODB_URI must be configured before starting the API');
+  }
+
   await mongoose.connect(config.mongoUri, {
     serverSelectionTimeoutMS: 5000,
     maxPoolSize: config.mongoMaxPoolSize,
@@ -103,6 +108,9 @@ async function start() {
   // indexes in the background after connect, and an unindexed lock table lets
   // two instances acquire the same key at the same instant.
   await JobLock.init();
+  // Reminder uniqueness is enforced by a MongoDB index; don't accept API
+  // traffic until that index is ready.
+  await Reminder.init();
 
   startBackgroundJobs();
 

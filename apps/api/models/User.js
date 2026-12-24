@@ -29,6 +29,30 @@ const pastHackathonSchema = new mongoose.Schema(
     }
 );
 
+const promotionConsentSchema = new mongoose.Schema(
+    {
+        enabled: {
+            type: Boolean,
+            default: false
+        },
+        grantedAt: {
+            type: Date,
+            default: null
+        },
+        withdrawnAt: {
+            type: Date,
+            default: null
+        },
+        noticeVersion: {
+            type: String,
+            default: null
+        }
+    },
+    {
+        _id: false
+    }
+);
+
 const userSchema = new mongoose.Schema(
     {
         name: {
@@ -172,7 +196,12 @@ const userSchema = new mongoose.Schema(
 
         preferences: {
             type: mongoose.Schema.Types.Mixed,
-            default: {}
+            default: () => ({})
+        },
+
+        promotionConsent: {
+            type: promotionConsentSchema,
+            default: () => ({})
         },
 
         reminderPreferences: {

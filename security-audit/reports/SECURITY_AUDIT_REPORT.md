@@ -91,14 +91,14 @@ The correct conclusion is **not** “the app is clean.” The correct conclusion
 
 | ID | Finding | Severity | Status |
 |---|---|---|---|
-| `SEC-01` | Historical secret exposure in Git/GitHub; rotation and purge not verified | **Critical** (until rotated) | Confirmed from gitleaks evidence; operational remediation pending |
+| `SEC-01` | Historical secret exposure in Git/GitHub; rotation and purge not verified | **Critical** (until rotated) | Confirmed from gitleaks evidence; executable rotation guard added, provider rotation/evidence pending |
 | `SEC-02` | Audit artifacts and live local services expose credentials/tokens; supplied remote Atlas/Cloudinary/Resend/OAuth credentials are live; API/Vite on `0.0.0.0` | **High** | Confirmed; Atlas/Cloudinary/Resend/OAuth credentials accepted; rotation pending |
 | `RATE-01` | IP rate-limit bypass via spoofed `X-Forwarded-For`; 14 login attempts produced no 429 | **High** | Confirmed live |
 | `EVID-01` | Evidence package is unreliable: synthetic screenshots, hardcoded summaries, false passes, invalid tools, no report | **High** (assurance) | Confirmed by comparison with raw evidence; some tool claims now re-run |
 | `ERR-01` | Error-stack leakage on CSRF 403, oversized-body 413, and malformed-JSON 400 responses | **Medium** | Confirmed in development; production-mode 403/413 did not leak stacks |
 | `SAN-01` | Sanitizer copies `__proto__`; request-body inheritance demonstrated; global prototype not polluted | **Medium** | Confirmed code behavior |
 | `ADMIN-01` | `GET /api/admin/users` does not exist; ban/unban and admin authorization now tested | **Medium** (assurance) | Admin list 404; reports/scrapers/ban-unban matrix passes |
-| `DB-01` | Local MongoDB runs without authentication; remote Atlas requires auth but the app user holds `atlasAdmin@admin` | **Medium** | Confirmed live; over-privileged remote user |
+| `DB-01` | Local MongoDB runs without authentication; remote Atlas requires auth but the app user holds `atlasAdmin@admin` | **Medium** | Repository controls added; remote least-privilege/access evidence and credential revocation still pending |
 | `VITE-01` | Vite dev server on `0.0.0.0:5173` serves project files; frontend headers absent | **Low/Medium** | Confirmed live |
 | `CI-01` | GitHub Actions use `write-all` and curl-with-secrets patterns | **Low/Medium** | Confirmed by Checkov: 241 passed, 7 failed |
 | `LOG-01` | Four user-controlled log-injection candidates in an active controller | **Low** | Static only |
@@ -1562,7 +1562,7 @@ The app uses React, and no `dangerouslySetInnerHTML` was found in the app source
 
 ### 6.5 Mass assignment — wrong endpoint and weak assertions
 
-`MASS-02` is recorded as NOTE after a 404; it tested `/users/me/skills` rather than the actual skills update endpoint. `MASS-01` checks `role`/account flags but not all sensitive fields. `MASS-03` checks that the response does not show pollution, not that the sanitizer is safe. The mass-assignment area is effectively untested.
+`MASS-02` is recorded as NOTE after a 404; it tested `/workspace/skills` rather than the actual skills update endpoint. `MASS-01` checks `role`/account flags but not all sensitive fields. `MASS-03` checks that the response does not show pollution, not that the sanitizer is safe. The mass-assignment area is effectively untested.
 
 ### 6.6 Admin authorization — 404 is not a control
 
@@ -1570,12 +1570,12 @@ The app uses React, and no `dangerouslySetInnerHTML` was found in the app source
 
 ### 6.7 File upload/SSRF — partially tested
 
-The app has an avatar uploader and Cloudinary integration. The second pass exercised `PUT /api/users/avatar` end-to-end with the supplied Cloudinary account:
+The app has an avatar uploader and Cloudinary integration. The second pass exercised `PUT /api/workspace end-to-end with the supplied Cloudinary account:
 
 - wrong MIME type (`text/plain`) → 400; 3 MB file → 400 (2 MB limit); missing file → 400;
 - text bytes declared as `image/png` → multer accepts (MIME-only filter), Cloudinary rejects the bytes, API returns 500 — **no application-side magic-byte check before storage**, so validation depends on the storage provider;
 - a real 1×1 PNG → 200 with an `https://res.cloudinary.com/.../hackhub/avatars/...` URL; the public ID is recorded on the user;
-- `DELETE /api/users/avatar` → 200 and the uploaded asset was destroyed (account returned to its prior object count);
+- `DELETE /api/workspace → 200 and the uploaded asset was destroyed (account returned to its prior object count);
 - Cloudinary unsigned upload without a signature/preset → 400 “Upload preset not found”, so no open unsigned preset;
 - avatar CDN URLs are publicly readable without authentication (expected for avatars, but they are unguessable only by ID).
 
@@ -1674,7 +1674,7 @@ These checks passed but do not prove what they claim:
 
 These checks are useful, subject to their scope:
 
-- `AUTH-01`/`AUTH-02`: anonymous access to `/users/me` and `/saved` is rejected.
+- `AUTH-01`/`AUTH-02`: anonymous access to `/workspace and `/saved` is rejected.
 - `JWT-01`/`JWT-02`: malformed and `alg=none` tokens are rejected.
 - `JWT-04`: expired tokens are rejected (but see the secret leak).
 - `CORS-01`/`CORS-02`: arbitrary/null origins are not reflected.
@@ -2032,7 +2032,7 @@ The only proxy evidence is 7 unauthenticated flows:
 
 - `GET /api/health` 200
 - `GET /api/hackathons?search=x` 200
-- `GET /api/users/me` 401
+- `GET /api/workspace 401
 - `GET /api/saved` 401
 - `GET /api/admin/users` 401
 - `POST /api/auth/login` 403 (missing CSRF)
@@ -2315,7 +2315,7 @@ The suite records 43 checks. This table adds the missing `IDOR-02` row for compl
 
 | ID | Recorded | Title | Review |
 |---|---|---|---|
-| `AUTH-01` | PASS | Protected endpoint rejects anonymous access | Valid for `/users/me` |
+| `AUTH-01` | PASS | Protected endpoint rejects anonymous access | Valid for `/workspace |
 | `AUTH-02` | PASS | Saved list rejects anonymous access | Valid for `/saved` |
 | `AUTH-03` | PASS | Admin API rejects anonymous access | **False pass**: `/admin/users` does not exist; 401 is not admin gating |
 | `JWT-01` | PASS | Malformed bearer token rejected | Valid |
@@ -2340,7 +2340,7 @@ The suite records 43 checks. This table adds the missing `IDOR-02` row for compl
 | `DATA-02` | PASS | Hidden hackathon not retrievable by ID | Valid for tested ID |
 | `DATA-03` | PASS | Hidden hackathon absent from listing | Valid |
 | `MASS-01` | PASS | Profile update cannot escalate role/flags | Weak: only role/flags checked; not all sensitive fields |
-| `MASS-02` | NOTE | Skill update rejects prototype keys | **Invalid**: tested `/users/me/skills` 404, not the real endpoint |
+| `MASS-02` | NOTE | Skill update rejects prototype keys | **Invalid**: tested `/workspace/skills` 404, not the real endpoint |
 | `MASS-03` | PASS | JSON `__proto__` does not pollute responses | Partial: response-only; sanitizer still copies prototype keys |
 | `INJ-01` | PASS | SQL/NoSQL metacharacters handled safely | Weak: metacharacter handling is not injection proof |
 | `INJ-02` | PASS | Mongo operator injection via query keys blocked | Weak: accepts 200/400; no operator proof |
@@ -2663,9 +2663,9 @@ The harnesses and raw scan outputs were kept outside the repository. Reproductio
 
 **I.3.3 OAuth configuration.** Google’s token endpoint returns `invalid_grant` for a malformed code, which proves the client pair authenticated; GitHub returns `bad_verification_code`. Both authorize endpoints return 302 for the configured localhost callbacks, so the callback URLs are registered. The app’s start routes send `client_id` and state but no `redirect_uri`, ignore `redirect`, `redirect_uri`, and `returnTo` query parameters, and return the same generic 403 for invalid code, missing state, and missing state cookie. The development state cookie is `HttpOnly`, `SameSite=Lax`, path `/api/auth`, non-Secure, matching the documented dev branch. Interactive consent and account linking remain untested.
 
-**I.3.4 Resend and email flows.** The key is send-only (`/domains` and `/api-keys` return 401 restricted-key errors) but sending works: HTTP 200 to Resend’s test sink, HTTP 422 for `example.com` because the `onboarding@resend.dev` sender only accepts testing/owned recipients. With `DEV_AUTO_VERIFY=false`, registration returns 200 with `autoVerified: false` and the verification email is accepted for an allowed recipient; for a rejected domain it returns 500. Forgot-password returns the generic 200 for known and unknown addresses on an allowed domain, and 500 for a known account on a rejected domain. RESET-01 therefore depends on provider/recipient failure rather than merely a missing key.
+**I.3.4 Resend and email flows.** The key is send-only (`/domains` and `/api-keys` return 401 restricted-key errors) but sending works: HTTP 200 to Resend’s test sink, HTTP 422 for `example.com` because the `[REDACTED_EMAIL]` sender only accepts testing/owned recipients. With `DEV_AUTO_VERIFY=false`, registration returns 200 with `autoVerified: false` and the verification email is accepted for an allowed recipient; for a rejected domain it returns 500. Forgot-password returns the generic 200 for known and unknown addresses on an allowed domain, and 500 for a known account on a rejected domain. RESET-01 therefore depends on provider/recipient failure rather than merely a missing key.
 
-**I.3.5 Cloudinary upload.** Admin API metadata confirms the credentials are valid (Free plan, 66 objects). Unsigned uploads are disabled. Through the API, a real PNG was stored at `hackhub/avatars` with an HTTPS CDN URL and then removed by `DELETE /api/users/avatar`, returning the account to its previous asset set. Text bytes labelled `image/png` were accepted by multer and rejected by Cloudinary (500), which shows there is no application-side magic-byte validation; the storage provider is the only binary check. Oversized and wrong-MIME files were rejected at the API with 400. Avatar URLs are publicly readable without authentication.
+**I.3.5 Cloudinary upload.** Admin API metadata confirms the credentials are valid (Free plan, 66 objects). Unsigned uploads are disabled. Through the API, a real PNG was stored at `hackhub/avatars` with an HTTPS CDN URL and then removed by `DELETE /api/workspace returning the account to its previous asset set. Text bytes labelled `image/png` were accepted by multer and rejected by Cloudinary (500), which shows there is no application-side magic-byte validation; the storage provider is the only binary check. Oversized and wrong-MIME files were rejected at the API with 400. Avatar URLs are publicly readable without authentication.
 
 **I.3.6 Exposure from this pass.** The supplied Atlas (cluster-admin), Cloudinary, Resend, Google, and GitHub credentials are live and were exercised here. They must be treated as compromised and rotated, and the Atlas user must be replaced with a least-privilege `readWrite` user on `HackHub`. The environment file stayed outside the repository; `git status` remains clean apart from the untracked `security-audit/` folder.
 

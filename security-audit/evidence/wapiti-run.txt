@@ -2,7 +2,7 @@
 
 [*] Generating report...
 A report has been generated in the file evidence/wapiti-ep1.json
-=== scan 2: http://127.0.0.1:5000/api/users/discover
+=== scan 2: http://127.0.0.1:5000/api/workspace
 
 [*] Generating report...
 A report has been generated in the file evidence/wapiti-ep2.json

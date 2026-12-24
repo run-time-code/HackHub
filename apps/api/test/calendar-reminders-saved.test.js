@@ -73,6 +73,7 @@ describe('calendar, reminders, saved hackathons and account settings', () => {
   before(async () => {
     mongo = await MongoMemoryServer.create();
     await mongoose.connect(mongo.getUri());
+    await Reminder.init();
 
     user = await User.create({
       name: 'Calendar Owner',
@@ -272,6 +273,16 @@ describe('calendar, reminders, saved hackathons and account settings', () => {
       channel: 'email',
     });
     assert.equal(duplicate.res.status, 409);
+    assert.equal(
+      await Reminder.countDocuments({
+        user: user._id,
+        hackathon: hackathon._id,
+        eventType: 'registration',
+        daysBefore: 3,
+        channel: 'email',
+      }),
+      1
+    );
 
     const badDays = await api('POST', '/reminders', {
       hackathonId: hackathon.hackathon_id,

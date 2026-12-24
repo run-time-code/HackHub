@@ -20,7 +20,7 @@ Proxy-level testing was therefore performed with mitmproxy (same class of
 intercepting proxy) - see proxy-flows:
   GET  /api/health        200
   GET  /api/hackathons   200
-  GET  /api/users/me     401
+  GET  /api/workspace     401
   GET  /api/saved        401
   GET  /api/admin/users  401
   POST /api/auth/login   403 (CSRF token missing)

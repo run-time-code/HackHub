@@ -46,6 +46,8 @@
 | **Notifications** | Bell inbox with unread counts, mark-one/mark-all, SSE stream with polling fallback |
 | **Dashboard** | One view for crews, open seats, pending handshakes, deadlines, profile checklist and suggested people |
 | **Consent-aware Analytics** | No analytics loads before opt-in; preferences can be changed from the cookie settings |
+| **Recommendations** | Organic recommendations use a heuristic worth score; optional sponsored hackathons are ranked separately using skills, interests and preferred format after explicit consent. Profile details are not sent to sponsors |
+| **Account roles & permissions** | Accounts use the existing `student` and `admin` roles; admin-only controls are not available through profile editing |
 | **Calendar & Reminders** | Month/week/agenda deadline views backed by `GET /calendar`; create reminders and save per-user reminder preferences |
 | **Save & Track** | Save, register, mark ongoing/completed and keep private notes from the dashboard (`/saved` CRUD) |
 | **Worth Score (0-100)** | Data-driven score: skill relevance, learning value, prize pool, organizer reputation, difficulty |
@@ -54,7 +56,11 @@
 > dashboard, teammate finder, team hub, request inbox, notifications, legal/help,
 > and consent-aware analytics. Authentication, catalogue discovery, calendar,
 > reminders, saved-hackathon tracking, and account settings are wired to the
-> active API. Recommendations include a heuristic `worthScore`; validating a
+> active API. Personalized sponsored recommendations are opt-in and use profile
+> details only inside HackHub; no profile data is shared with sponsors.
+> Registration defaults to the `student` role; admin operations are restricted
+> to the existing `admin` role.
+> Recommendations include a heuristic `worthScore`; validating a
 > production scoring model and optional ICS export remain future work. Daily
 > catalogue scraping is described in [docs/SCRAPERS.md](docs/SCRAPERS.md). Staging and production still need provider-backed
 > verification; see [docs/staging.md](docs/staging.md) and

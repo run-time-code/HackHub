@@ -7,6 +7,7 @@
 // Uses an in-memory MongoDB. Run with: npm test
 
 process.env.LOG_LEVEL = 'fatal';
+process.env.JWT_SECRET = 'hackathons-test-secret';
 
 const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
@@ -17,6 +18,7 @@ const { MongoMemoryServer } = require('mongodb-memory-server');
 const config = require('../src/config');
 const createApp = require('../src/app');
 const Hackathon = require('../models/Hackathon');
+const AuditLog = require('../models/AuditLog');
 const User = require('../models/User');
 
 describe('hackathons catalogue + membership (QA fixes)', () => {
@@ -27,6 +29,7 @@ describe('hackathons catalogue + membership (QA fixes)', () => {
   let memberToken;
   let memberId;
   let outsiderToken;
+  let adminToken;
   let csrfToken;
   let csrfCookie;
 
@@ -135,6 +138,7 @@ describe('hackathons catalogue + membership (QA fixes)', () => {
     const leaderId = new mongoose.Types.ObjectId().toHexString();
     memberId = new mongoose.Types.ObjectId().toHexString();
     const outsiderId = new mongoose.Types.ObjectId().toHexString();
+    const adminId = new mongoose.Types.ObjectId().toHexString();
 
     await User.insertMany(
       [leaderId, memberId, outsiderId].map((id, index) => ({
@@ -143,10 +147,17 @@ describe('hackathons catalogue + membership (QA fixes)', () => {
         email: `actor${index}@test.com`,
       }))
     );
+    await User.create({
+      _id: adminId,
+      name: 'Admin Actor',
+      email: 'admin@test.com',
+      role: 'admin',
+    });
 
     leaderToken = sign(leaderId);
     memberToken = sign(memberId);
     outsiderToken = sign(outsiderId);
+    adminToken = sign(adminId);
 
     await new Promise((resolve, reject) => {
       server = createApp().listen(0, resolve);
@@ -360,6 +371,158 @@ describe('hackathons catalogue + membership (QA fixes)', () => {
     );
 
     assert.equal(unauthorized.status, 401);
+  });
+
+  it('shows sponsored recommendations only after opt-in and labels admin placements', async () => {
+    const sponsored = await Hackathon.create({
+      hackathon_id: 'sponsored-ai-event',
+      title: 'Sponsored AI Event',
+      description: 'A sponsored event matched to AI builders.',
+      organizer: 'Sponsor Labs',
+      sponsorName: 'Sponsor Labs',
+      isSponsored: true,
+      url: 'https://example.com/sponsored-ai',
+      domains: ['AI'],
+      skills: ['React'],
+      registration_deadline: new Date('2030-07-01T00:00:00.000Z'),
+    });
+
+    const unauthorizedPromotion = await api(
+      'GET',
+      '/hackathons/recommendations',
+      memberToken
+    );
+    assert.deepEqual(unauthorizedPromotion.body.data.sponsoredItems, []);
+
+    const anonymousUpdate = await api(
+      'PATCH',
+      `/admin/hackathons/${sponsored.hackathon_id}/sponsorship`,
+      null,
+      { isSponsored: true, sponsorName: 'Sponsor Labs' }
+    );
+    assert.equal(anonymousUpdate.res.status, 401);
+
+    const csrfLessUpdate = await fetch(
+      `${base}/admin/hackathons/${sponsored.hackathon_id}/sponsorship`,
+      {
+        method: 'PATCH',
+        headers: {
+          authorization: `Bearer ${adminToken}`,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({ isSponsored: true, sponsorName: 'Sponsor Labs' }),
+      }
+    );
+    assert.equal(csrfLessUpdate.status, 403);
+
+    const deniedAdminUpdate = await api(
+      'PATCH',
+      `/admin/hackathons/${sponsored.hackathon_id}/sponsorship`,
+      memberToken,
+      { isSponsored: true, sponsorName: 'Sponsor Labs' }
+    );
+    assert.equal(deniedAdminUpdate.res.status, 403);
+
+    const adminUpdate = await api(
+      'PATCH',
+      `/admin/hackathons/${sponsored.hackathon_id}/sponsorship`,
+      adminToken,
+      { isSponsored: true, sponsorName: 'Sponsor Labs' }
+    );
+    assert.equal(adminUpdate.res.status, 200);
+    assert.equal(adminUpdate.body.data.isSponsored, true);
+    assert.equal(adminUpdate.body.data.sponsorName, 'Sponsor Labs');
+
+    const audit = await AuditLog.findOne({
+      event: 'admin.hackathon.sponsorship.update',
+    });
+    assert.ok(audit);
+    assert.equal(audit.success, true);
+    assert.equal(audit.statusCode, 200);
+    assert.match(audit.details, new RegExp(sponsored.hackathon_id));
+
+    const unknownTarget = await api(
+      'PATCH',
+      '/admin/hackathons/unknown-sponsorship-target/sponsorship',
+      adminToken,
+      { isSponsored: false }
+    );
+    assert.equal(unknownTarget.res.status, 404);
+    const unknownAudit = await AuditLog.findOne({
+      event: 'admin.hackathon.sponsorship.update',
+      details: /unknown-sponsorship-target/,
+    });
+    assert.ok(unknownAudit);
+    assert.equal(unknownAudit.success, false);
+    assert.equal(unknownAudit.statusCode, 404);
+
+    const originalFindOneAndUpdate = Hackathon.findOneAndUpdate;
+    Hackathon.findOneAndUpdate = async () => {
+      throw new Error('simulated database failure');
+    };
+    try {
+      const failedUpdate = await api(
+        'PATCH',
+        `/admin/hackathons/${sponsored.hackathon_id}/sponsorship`,
+        adminToken,
+        { isSponsored: true, sponsorName: 'Failure Sponsor' }
+      );
+      assert.equal(failedUpdate.res.status, 500);
+
+      const failedAudit = await AuditLog.findOne({
+        event: 'admin.hackathon.sponsorship.update',
+        details: new RegExp(sponsored.hackathon_id),
+        statusCode: 500,
+      });
+      assert.ok(failedAudit);
+      assert.equal(failedAudit.success, false);
+    } finally {
+      Hackathon.findOneAndUpdate = originalFindOneAndUpdate;
+    }
+
+    await User.updateOne(
+      { _id: memberId },
+      {
+        $set: {
+          promotionConsent: {
+            enabled: true,
+            grantedAt: new Date(),
+            noticeVersion: 'outdated',
+          },
+        },
+      }
+    );
+    const outdatedConsent = await api(
+      'GET',
+      '/hackathons/recommendations',
+      memberToken
+    );
+    assert.deepEqual(outdatedConsent.body.data.sponsoredItems, []);
+
+    const enabled = await api(
+      'PUT',
+      '/users/me/promotion-consent',
+      memberToken,
+      { enabled: true }
+    );
+    assert.equal(enabled.res.status, 200);
+
+    const personalized = await api(
+      'GET',
+      '/hackathons/recommendations',
+      memberToken
+    );
+    assert.equal(personalized.body.data.sponsoredItems[0].id, String(sponsored._id));
+    assert.equal(personalized.body.data.sponsoredItems[0].isSponsored, true);
+    assert.equal(personalized.body.data.sponsoredItems[0].sponsorName, 'Sponsor Labs');
+
+    await api('PUT', '/users/me/promotion-consent', memberToken, { enabled: false });
+    const withdrawn = await api(
+      'GET',
+      '/hackathons/recommendations',
+      memberToken
+    );
+    assert.deepEqual(withdrawn.body.data.sponsoredItems, []);
   });
 
   it('POST /teams rejects unknown hackathons instead of orphaning teams', async () => {

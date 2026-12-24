@@ -18,20 +18,24 @@ hackathons from different platforms in one place.
 - **Authentication** — register/login/logout, access-token rotation via
   `/auth/refresh`, CSRF bootstrap, email verification, password reset,
   Google/GitHub OAuth, session restore (`/auth/me`, `/users/me`).
-- **Profiles & onboarding** — skills/interests, discoverability, password
-  change, session revocation, data export, soft-delete with a purge job.
+- **Profiles & onboarding** — typed skills/interests and recommendation
+  preferences, discoverability, password change, session revocation, data
+  export, soft-delete with a purge job.
 - **Saved hackathons & dashboard** — save/unsave/register/notes by slug plus a
   dashboard summary.
 - **Catalogue discovery** — search and filter by skills, domain, mode,
   location, status, prize, and deadline, with pagination and facet counts;
   authenticated recommendations include an explainable heuristic `worthScore`.
+  Personalized sponsored recommendations are returned separately only after
+  explicit user consent; matching uses skills, interests and preferred format
+  inside HackHub, and profile details are not sent to sponsors.
 - **Calendar & reminders** — calendar events from visible catalogue deadlines,
   persisted user preferences, idempotent reminders, and scheduled email or
   in-app delivery.
 - **Teams** — create/join/leave, leadership transfer, join requests and
   invitations, teammate discovery.
 - **Notifications** — in-app inbox with an SSE stream and best-effort email.
-- **Admin** — hackathon visibility/featured edits, user bans, reports.
+- **Admin** — hackathon visibility/featured/sponsorship edits, user bans, reports.
 
 Planned: automated multi-source scrapers and product validation of the
 recommendation score. The data importer is a separate operator-run job. See
@@ -109,8 +113,26 @@ auth/profile routers use a plain `{ message, data }` shape.
 ### Admin (`/api/admin/*`, admin role + CSRF)
 
 `PATCH /hackathons/:hackathon_id/visibility`, `PATCH /hackathons/:hackathon_id/featured`,
+`PATCH /hackathons/:hackathon_id/sponsorship` (`{ isSponsored, sponsorName }`),
 `PATCH /hackathons/:hackathon_id`, `PATCH /users/:userId/ban`, `PATCH /users/:userId/unban`,
 `GET /reports`.
+
+The sponsorship endpoint requires the existing authenticated `admin` role and
+CSRF protection. Sponsored placements must have a visible sponsor name.
+
+### User attributes and roles
+
+Profiles keep recommendation inputs in a backward-compatible `preferences`
+object. The API validates `interests` (up to 10 non-empty strings, 80
+characters each) and `preferredMode` (`online`, `offline`, or `hybrid`), while
+retaining unknown existing/client-specific preference keys across updates.
+Existing profile skills and skill-proficiency attributes remain available to
+the organic and sponsored ranking flows.
+
+The current account roles are `student` and `admin`. New registrations use the
+`student` default; profile updates cannot change `role`, and there is no
+self-service role-management endpoint. Admin routes require the authenticated
+`admin` role. No additional roles are defined.
 
 ### Config
 
@@ -120,7 +142,7 @@ Same variable names in every environment — only the values change.
 |---|---|---|---|
 | `NODE_ENV` | `development` | `staging` | `production` |
 | `PORT` | `5000` | set by host (Render/Railway) | set by host |
-| `MONGODB_URI` | `mongodb://localhost:27017/hackhub` (compose: `mongodb://mongo:27017/hackhub`) | Atlas staging cluster | Atlas live cluster |
+| `MONGODB_URI` | authenticated local URI (Compose sets the scoped app URI) | Atlas staging app user | Atlas live app user |
 | `JWT_SECRET` | dev value only | secret store | secret store (required, must differ from `change_me`) |
 | `ACCESS_TOKEN_SECRET` | dev value only | secret store | secret store |
 | `CSRF_SECRET` | dev value only | secret store | secret store |
@@ -135,7 +157,8 @@ Same variable names in every environment — only the values change.
 
 ### Docker
 
-Production image (build context is the repository root):
+Standalone API image (build context is the repository root; the current Render
+blueprint uses the native Node runtime, not this Dockerfile):
 
 ```sh
 docker build -f apps/api/Dockerfile -t hackhub-api .
@@ -146,12 +169,23 @@ Local stack (API with live reload + MongoDB):
 
 ```sh
 cp apps/api/.env.example apps/api/.env   # first time only
-docker compose -f apps/api/docker-compose.yml up --build
+cp apps/api/.env.mongo.example apps/api/.env.mongo
+# Set distinct random MONGO_APP_PASSWORD and MONGO_INITDB_ROOT_PASSWORD values.
+docker compose --env-file apps/api/.env -f apps/api/docker-compose.yml up --build
 ```
 
-This starts `api` (http://localhost:5000) and `mongo` (localhost:27017)
-with the source mounted for nodemon reload. `Ctrl+C` stops; data survives in
-the `mongo-data` volume (`docker compose down -v` wipes it).
+This starts `api` (http://localhost:5000) and an authenticated MongoDB bound
+only to `127.0.0.1:27017`. The API uses the `hackhub_app` user with `readWrite`
+on the `hackhub` database; the root credential is kept in `.env.mongo` and is
+not passed to the API. Generate separate hex passwords with
+`node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`;
+`MONGO_APP_PASSWORD` must be 64 lowercase hex characters.
+MongoDB initialization creates the application user only for a new data
+volume. Existing volumes need a controlled user migration; do not delete the
+volume to make initialization run unless its data is confirmed disposable.
+`Ctrl+C` stops the services; data survives in the `mongo-data` volume.
+See [docs/db-security-operations.md](docs/db-security-operations.md) for
+rotation, restore, retention and remaining production-verification steps.
 
 ### Scripts
 
@@ -247,6 +281,24 @@ Login required. Finds users by `skills` (comma-separated, best match first),
 Privacy: only users who opted in (`discoverable`) are ever listed, and the
 card exposes `id`, `name`, `skills`, `availability`, `lookingForTeam` and
 `matchCount` only — no email, password or tokens.
+
+### Sponsored recommendations and consent
+
+- `GET /users/me/promotion-consent` returns the signed-in user's saved choice.
+- `PUT /users/me/promotion-consent` accepts `{ "enabled": true|false }` and
+  requires authentication plus CSRF protection. Consent is off by default and
+  can be withdrawn at any time.
+- `GET /hackathons/recommendations` keeps organic recommendations in `items`;
+  it returns up to three `sponsoredItems` only while the user has current,
+  explicit consent.
+- Sponsored matching uses only skills, interests and preferred event format
+  within HackHub. No profile details are sent to sponsors; passwords, contact
+  details, messages and account activity are excluded. The UI labels sponsored
+  results and names the sponsor.
+
+This is a technical privacy control, not a legal-compliance certification.
+Review the notice and commercial arrangement for the regions where HackHub is
+operated before enabling sponsored placements in production.
 
 ### Frontend integration
 

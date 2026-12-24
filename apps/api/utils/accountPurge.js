@@ -1,4 +1,5 @@
 const User = require("../models/User");
+const cloudinary = require("../config/cloudinary");
 const {
     suspendUserSideEffects,
     purgeUserRows
@@ -46,7 +47,7 @@ const purgeDeletedAccounts = async () => {
             $lte: cutoff
         }
     })
-        .select("_id")
+        .select("_id +avatarPublicId")
         .lean();
 
     const result = {
@@ -55,29 +56,54 @@ const purgeDeletedAccounts = async () => {
         deletedSavedHackathons: 0,
         deletedReminders: 0,
         deletedNotifications: 0,
-        deletedJoinRequests: 0
+        deletedJoinRequests: 0,
+        failedAccounts: 0,
+        failures: []
     };
 
-    for (const { _id } of deletedUsers) {
-        await suspendUserSideEffects(_id);
+    for (const { _id, avatarPublicId } of deletedUsers) {
+        try {
+            await suspendUserSideEffects(_id);
 
-        const rows = await purgeUserRows(_id);
+            if (avatarPublicId) {
+                const storageConfig = cloudinary.config();
+                if (!storageConfig.cloud_name || !storageConfig.api_key || !storageConfig.api_secret) {
+                    throw new Error("Cloudinary must be configured to erase a retained avatar");
+                }
 
-        result.deletedRegistrations += rows.registrations;
-        result.deletedSavedHackathons += rows.savedHackathons;
-        result.deletedReminders += rows.reminders;
-        result.deletedNotifications += rows.notifications;
-        result.deletedJoinRequests += rows.joinRequests;
-
-        const removed = await User.deleteOne({
-            _id,
-            deletedAt: {
-                $ne: null,
-                $lte: cutoff
+                const result = await cloudinary.uploader.destroy(avatarPublicId, {
+                    resource_type: "image",
+                    invalidate: true
+                });
+                if (!["ok", "not found"].includes(result?.result)) {
+                    throw new Error("Cloudinary did not confirm avatar erasure");
+                }
             }
-        });
 
-        result.deletedAccounts += removed.deletedCount || 0;
+            const rows = await purgeUserRows(_id);
+
+            result.deletedRegistrations += rows.registrations;
+            result.deletedSavedHackathons += rows.savedHackathons;
+            result.deletedReminders += rows.reminders;
+            result.deletedNotifications += rows.notifications;
+            result.deletedJoinRequests += rows.joinRequests;
+
+            const removed = await User.deleteOne({
+                _id,
+                deletedAt: {
+                    $ne: null,
+                    $lte: cutoff
+                }
+            });
+
+            result.deletedAccounts += removed.deletedCount || 0;
+        } catch (error) {
+            result.failedAccounts += 1;
+            result.failures.push({
+                accountId: String(_id),
+                error: error?.message || "Account purge failed"
+            });
+        }
     }
 
     return result;

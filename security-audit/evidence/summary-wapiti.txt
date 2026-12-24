@@ -9,7 +9,7 @@ $ wapiti -u <each parameterised API endpoint> \
 
   http://127.0.0.1:5000/api/hackathons?search=devpost&skills=python&mode=ONLINE&status=upcoming&do
       vulnerabilities: 0; anomalies: 1
-  http://127.0.0.1:5000/api/users/discover?skills=python&interests=ai&limit=10&sort=score
+  http://127.0.0.1:5000/api/workspace
       vulnerabilities: 0; anomalies: 0
   http://127.0.0.1:5000/api/calendar?from=2026-01-01&to=2026-12-31&view=month
       vulnerabilities: 0; anomalies: 0

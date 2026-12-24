@@ -28,6 +28,7 @@ describe('notifications', () => {
   let token;
   let otherToken;
   let userId;
+  let otherUserId;
 
   function sign(id) {
     return jwt.sign(
@@ -107,8 +108,9 @@ describe('notifications', () => {
     ]);
 
     userId = String(me._id);
+    otherUserId = String(other._id);
     token = sign(userId);
-    otherToken = sign(String(other._id));
+    otherToken = sign(otherUserId);
 
     await new Promise((resolve) => {
       server = createApp().listen(0, resolve);
@@ -289,6 +291,13 @@ describe('notifications', () => {
   });
 
   it('marks every notification read (polling fallback endpoint)', async () => {
+    await notificationsService.createNotification({
+      userId: otherUserId,
+      type: 'team_full',
+      title: 'Other user unread notification',
+      email: false,
+    });
+
     const marked = await api(
       'PATCH',
       '/notifications/read-all',
@@ -305,6 +314,16 @@ describe('notifications', () => {
     );
 
     assert.equal(after.body.data.total, 0);
+
+    const otherUnread = await api(
+      'GET',
+      '/notifications?unreadOnly=true',
+      { token: otherToken }
+    );
+
+    assert.equal(otherUnread.res.status, 200);
+    assert.equal(otherUnread.body.data.total, 1);
+    assert.equal(otherUnread.body.data.unread, 1);
   });
 
   it('validates notification ids', async () => {

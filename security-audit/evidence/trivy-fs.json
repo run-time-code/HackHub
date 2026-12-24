@@ -13,8 +13,8 @@
     "Branch": "main",
     "Commit": "d01c01070514c6a4b685943cd4769b27bff18fa4",
     "CommitMsg": "Merge pull request #33 from run-time-code/wa9/deva-qa-release\n\nfix: remediate dependency vulnerabilities",
-    "Author": "Senthil Raja R \u003csenthilrajasen637@gmail.com\u003e",
-    "Committer": "GitHub \u003cnoreply@github.com\u003e"
+    "Author": "Senthil Raja R <[REDACTED_EMAIL]>",
+    "Committer": "GitHub <[REDACTED_EMAIL]>"
   },
   "Results": [
     {
@@ -12023,7 +12023,7 @@
           "Message": "Specify at least 1 USER command in Dockerfile with non-root user as argument",
           "Namespace": "builtin.dockerfile.DS002",
           "Query": "data.builtin.dockerfile.DS002.deny",
-          "Resolution": "Add 'USER \u003cnon root user name\u003e' line to the Dockerfile",
+          "Resolution": "Add 'USER <non root user name>' line to the Dockerfile",
           "Severity": "HIGH",
           "PrimaryURL": "https://avd.aquasec.com/misconfig/ds-0002",
           "References": [
@@ -12218,11 +12218,11 @@
             "Lines": [
               {
                 "Number": 30,
-                "Content": "    \"\"\"Split and decode a JWT into its header/payload/signature parts (None if it is not a well-form",
+                "Content": "[REDACTED: scanner source context]",
                 "IsCause": false,
                 "Annotation": "",
                 "Truncated": false,
-                "Highlighted": "    \"\"\"Split and decode a JWT into its header/payload/signature parts (None if it is not a well-form",
+                "Highlighted": "[REDACTED: scanner source context]",
                 "FirstCause": false,
                 "LastCause": false
               },
@@ -12237,27 +12237,27 @@
               },
               {
                 "Number": 32,
-                "Content": "    \u003e\u003e\u003e data = parseJWT(\"*******************************************\")",
+                "Content": "[REDACTED: scanner source context]",
                 "IsCause": true,
                 "Annotation": "",
                 "Truncated": false,
-                "Highlighted": "    \u003e\u003e\u003e data = parseJWT(\"*******************************************\")",
+                "Highlighted": "[REDACTED: scanner source context]",
                 "FirstCause": true,
                 "LastCause": true
               },
               {
                 "Number": 33,
-                "Content": "    \u003e\u003e\u003e data[\"header\"][\"alg\"] == \"none\" and data[\"payload\"][\"user\"] == \"admin\"",
+                "Content": "[REDACTED: scanner source context]",
                 "IsCause": false,
                 "Annotation": "",
                 "Truncated": false,
-                "Highlighted": "    \u003e\u003e\u003e data[\"header\"][\"alg\"] == \"none\" and data[\"payload\"][\"user\"] == \"admin\"",
+                "Highlighted": "[REDACTED: scanner source context]",
                 "FirstCause": false,
                 "LastCause": false
               }
             ]
           },
-          "Match": "    \u003e\u003e\u003e data = parseJWT(\"*******************************************\")",
+          "Match": "[REDACTED: scanner match]",
           "Offset": 1118
         },
         {
@@ -12271,47 +12271,47 @@
             "Lines": [
               {
                 "Number": 90,
-                "Content": "    \u003e\u003e\u003e crackHMAC(token, [\"admin\", \"letmein\"]) is None",
+                "Content": "[REDACTED: scanner source context]",
                 "IsCause": false,
                 "Annotation": "",
                 "Truncated": false,
-                "Highlighted": "    \u003e\u003e\u003e crackHMAC(token, [\"admin\", \"letmein\"]) is None",
+                "Highlighted": "[REDACTED: scanner source context]",
                 "FirstCause": false,
                 "LastCause": false
               },
               {
                 "Number": 91,
-                "Content": "    True",
+                "Content": "[REDACTED: scanner source context]",
                 "IsCause": false,
                 "Annotation": "",
                 "Truncated": false,
-                "Highlighted": "    True",
+                "Highlighted": "[REDACTED: scanner source context]",
                 "FirstCause": false,
                 "LastCause": false
               },
               {
                 "Number": 92,
-                "Content": "    \u003e\u003e\u003e crackHMAC(\"********************************************x\", [\"secret\"]) is None",
+                "Content": "[REDACTED: scanner source context]",
                 "IsCause": true,
                 "Annotation": "",
                 "Truncated": false,
-                "Highlighted": "    \u003e\u003e\u003e crackHMAC(\"********************************************x\", [\"secret\"]) is None",
+                "Highlighted": "[REDACTED: scanner source context]",
                 "FirstCause": true,
                 "LastCause": true
               },
               {
                 "Number": 93,
-                "Content": "    True",
+                "Content": "[REDACTED: scanner source context]",
                 "IsCause": false,
                 "Annotation": "",
                 "Truncated": false,
-                "Highlighted": "    True",
+                "Highlighted": "[REDACTED: scanner source context]",
                 "FirstCause": false,
                 "LastCause": false
               }
             ]
           },
-          "Match": "    \u003e\u003e\u003e crackHMAC(\"********************************************x\", [\"secret\"]) is None",
+          "Match": "[REDACTED: scanner match]",
           "Offset": 3556
         },
         {
@@ -12325,11 +12325,11 @@
             "Lines": [
               {
                 "Number": 122,
-                "Content": "    alg:none / bit-flipped / expired forgery) are layered on top by the caller, which owns response ",
+                "Content": "[REDACTED: scanner source context]",
                 "IsCause": false,
                 "Annotation": "",
                 "Truncated": false,
-                "Highlighted": "    alg:none / bit-flipped / expired forgery) are layered on top by the caller, which owns response ",
+                "Highlighted": "[REDACTED: scanner source context]",
                 "FirstCause": false,
                 "LastCause": false
               },
@@ -12344,27 +12344,27 @@
               },
               {
                 "Number": 124,
-                "Content": "    \u003e\u003e\u003e sorted(_[0] for _ in auditJWT(\"*******************************************\"))",
+                "Content": "[REDACTED: scanner source context]",
                 "IsCause": true,
                 "Annotation": "",
                 "Truncated": false,
-                "Highlighted": "    \u003e\u003e\u003e sorted(_[0] for _ in auditJWT(\"*******************************************\"))",
+                "Highlighted": "[REDACTED: scanner source context]",
                 "FirstCause": true,
                 "LastCause": true
               },
               {
                 "Number": 125,
-                "Content": "    ['alg-none', 'no-expiry']",
+                "Content": "[REDACTED: scanner source context]",
                 "IsCause": false,
                 "Annotation": "",
                 "Truncated": false,
-                "Highlighted": "    ['alg-none', 'no-expiry']",
+                "Highlighted": "[REDACTED: scanner source context]",
                 "FirstCause": false,
                 "LastCause": false
               }
             ]
           },
-          "Match": "    \u003e\u003e\u003e sorted(_[0] for _ in auditJWT(\"*******************************************\"))",
+          "Match": "[REDACTED: scanner match]",
           "Offset": 4939
         }
       ]
@@ -12383,7 +12383,7 @@
           "Code": {
             "Lines": null
           },
-          "Match": "Binary file \"security-audit/tools/venv/lib/python3.14/site-packages/mitmproxy/__pycache__/certs.cpython-314.pyc\" matches a rule \"Asymmetric Private Key\"",
+          "Match": "[REDACTED: scanner match]",
           "Offset": 1045
         }
       ]
@@ -12403,77 +12403,77 @@
             "Lines": [
               {
                 "Number": 77,
-                "Content": "EMUDHRA_CHAIN_PEM = b\"\"\"",
+                "Content": "[REDACTED: scanner source context]",
                 "IsCause": false,
                 "Annotation": "",
                 "Truncated": false,
-                "Highlighted": "EMUDHRA_CHAIN_PEM = b\"\"\"",
+                "Highlighted": "[REDACTED: scanner source context]",
                 "FirstCause": false,
                 "LastCause": false
               },
               {
                 "Number": 78,
-                "Content": "-----BEGIN PRIVATE KEY-----",
+                "Content": "[REDACTED: scanner source context]",
                 "IsCause": false,
                 "Annotation": "",
                 "Truncated": false,
-                "Highlighted": "-----BEGIN PRIVATE KEY-----",
+                "Highlighted": "[REDACTED: scanner source context]",
                 "FirstCause": false,
                 "LastCause": false
               },
               {
                 "Number": 79,
-                "Content": "****************************************************************",
+                "Content": "[REDACTED: scanner source context]",
                 "IsCause": true,
                 "Annotation": "",
                 "Truncated": false,
-                "Highlighted": "****************************************************************",
+                "Highlighted": "[REDACTED: scanner source context]",
                 "FirstCause": true,
                 "LastCause": false
               },
               {
                 "Number": 80,
-                "Content": "****************************************************************",
+                "Content": "[REDACTED: scanner source context]",
                 "IsCause": true,
                 "Annotation": "",
                 "Truncated": false,
-                "Highlighted": "****************************************************************",
+                "Highlighted": "[REDACTED: scanner source context]",
                 "FirstCause": false,
                 "LastCause": false
               },
               {
                 "Number": 81,
-                "Content": "****************************************************************",
+                "Content": "[REDACTED: scanner source context]",
                 "IsCause": true,
                 "Annotation": "",
                 "Truncated": false,
-                "Highlighted": "****************************************************************",
+                "Highlighted": "[REDACTED: scanner source context]",
                 "FirstCause": false,
                 "LastCause": false
               },
               {
                 "Number": 82,
-                "Content": "********************************************************",
+                "Content": "[REDACTED: scanner source context]",
                 "IsCause": true,
                 "Annotation": "",
                 "Truncated": false,
-                "Highlighted": "********************************************************",
+                "Highlighted": "[REDACTED: scanner source context]",
                 "FirstCause": false,
                 "LastCause": true
               },
               {
                 "Number": 83,
-                "Content": "-----END PRIVATE KEY-----",
+                "Content": "[REDACTED: scanner source context]",
                 "IsCause": false,
                 "Annotation": "",
                 "Truncated": false,
-                "Highlighted": "-----END PRIVATE KEY-----",
+                "Highlighted": "[REDACTED: scanner source context]",
                 "FirstCause": false,
                 "LastCause": false
               }
             ]
           },
-          "Match": "****************************************************************",
+          "Match": "[REDACTED: scanner match]",
           "Offset": 3536
         }
       ]

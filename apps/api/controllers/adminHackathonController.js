@@ -1,6 +1,10 @@
 
 const Hackathon = require("../models/Hackathon");
-const { invalidateHackathonCache } = require("../src/services/hackathonsService");
+const AuditLog = require("../models/AuditLog");
+const {
+    invalidateHackathonCache,
+    serialize
+} = require("../src/services/hackathonsService");
 
 // Hide or unhide a hackathon
 const toggleHackathonVisibility = async (req, res) => {
@@ -76,6 +80,94 @@ const toggleHackathonFeatured = async (req, res) => {
     } catch (error) {
         console.error("Toggle hackathon featured error:", error);
 
+        return res.status(500).json({
+            message: "Server error"
+        });
+    }
+};
+
+const setHackathonSponsorship = async (req, res) => {
+    const { hackathon_id } = req.params;
+    const { isSponsored, sponsorName } = req.body || {};
+
+    if (typeof isSponsored !== "boolean") {
+        return res.status(400).json({
+            message: "isSponsored must be true or false"
+        });
+    }
+
+    const normalizedSponsorName = typeof sponsorName === "string"
+        ? sponsorName.trim()
+        : "";
+    if (
+        isSponsored &&
+        (!normalizedSponsorName || normalizedSponsorName.length > 120)
+    ) {
+        return res.status(400).json({
+            message: "A sponsorName between 1 and 120 characters is required"
+        });
+    }
+
+    let auditLog = null;
+    try {
+        auditLog = await AuditLog.create({
+            event: "admin.hackathon.sponsorship.update",
+            userId: req.user?.id || null,
+            success: false,
+            ip: req.ip || null,
+            userAgent: req.get("user-agent") || null,
+            details: JSON.stringify({
+                hackathon_id,
+                isSponsored,
+                sponsorName: isSponsored ? normalizedSponsorName : ""
+            })
+        });
+
+        const hackathon = await Hackathon.findOneAndUpdate(
+            { hackathon_id },
+            {
+                $set: {
+                    isSponsored,
+                    sponsorName: isSponsored ? normalizedSponsorName : ""
+                }
+            },
+            { returnDocument: "after", runValidators: true }
+        );
+
+        if (!hackathon) {
+            await AuditLog.updateOne(
+                { _id: auditLog._id },
+                { $set: { statusCode: 404 } }
+            );
+            return res.status(404).json({
+                message: "Hackathon not found"
+            });
+        }
+
+        await AuditLog.updateOne(
+            { _id: auditLog._id },
+            { $set: { success: true, statusCode: 200 } }
+        );
+
+        invalidateHackathonCache();
+        return res.status(200).json({
+            message: isSponsored
+                ? "Sponsored placement enabled"
+                : "Sponsored placement disabled",
+            data: serialize(hackathon)
+        });
+    } catch (error) {
+        console.error("Set hackathon sponsorship error:", error);
+        if (auditLog?._id) {
+            try {
+                await AuditLog.updateOne(
+                    { _id: auditLog._id },
+                    { $set: { success: false, statusCode: 500 } }
+                );
+            } catch (auditError) {
+                console.error("Set sponsorship audit status error:", auditError);
+            }
+        }
         return res.status(500).json({
             message: "Server error"
         });
@@ -168,5 +260,6 @@ const editHackathon = async (req, res) => {
 module.exports = {
     toggleHackathonVisibility,
     toggleHackathonFeatured,
+    setHackathonSponsorship,
     editHackathon
 };

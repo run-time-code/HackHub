@@ -25,6 +25,7 @@ const { JoinRequest } = require('../src/models/joinRequest');
 const { Notification } = require('../src/models/notification');
 const { Reminder } = require('../src/models/reminder');
 const { purgeDeletedAccounts } = require('../utils/accountPurge');
+const cloudinary = require('../config/cloudinary');
 
 describe('account deletion', () => {
   let server;
@@ -157,13 +158,40 @@ describe('account deletion', () => {
   });
 
   it('erases retained rows once the retention window has passed', async () => {
+    const publicId = 'hackhub/avatars/deleted-account';
+    await User.updateOne(
+      { _id: leader._id },
+      { $set: { avatarPublicId: publicId } }
+    );
     await User.updateOne(
       { _id: leader._id },
       { $set: { deletedAt: new Date(Date.now() - 40 * 24 * 60 * 60 * 1000) } }
     );
 
-    const result = await purgeDeletedAccounts();
+    const previousConfig = cloudinary.config();
+    const previousDestroy = cloudinary.uploader.destroy;
+    let destroyedPublicId;
+    let destroyOptions;
+    cloudinary.config({ cloud_name: 'test', api_key: 'test', api_secret: 'test' });
+    cloudinary.uploader.destroy = async (id, options) => {
+      destroyedPublicId = id;
+      destroyOptions = options;
+      return { result: 'ok' };
+    };
 
+    let result;
+    try {
+      result = await purgeDeletedAccounts();
+    } finally {
+      cloudinary.config(previousConfig);
+      cloudinary.uploader.destroy = previousDestroy;
+    }
+
+    assert.equal(destroyedPublicId, publicId);
+    assert.deepEqual(destroyOptions, {
+      resource_type: 'image',
+      invalidate: true
+    });
     assert.equal(result.deletedAccounts, 1);
     assert.equal(result.deletedRegistrations, 1);
     assert.equal(result.deletedSavedHackathons, 1);
@@ -181,5 +209,45 @@ describe('account deletion', () => {
     const inherited = await Team.findById(ledTeam._id);
     assert.ok(inherited);
     assert.equal(String(inherited.leader), String(member._id));
+  });
+
+  it('continues purging accounts after an isolated Cloudinary failure', async () => {
+    const failedUser = await User.create({
+      name: 'Cloudinary Failure',
+      email: 'cloudinary-failure@test.com',
+      avatarPublicId: 'hackhub/avatars/cloudinary-failure',
+      deletedAt: new Date(Date.now() - 40 * 24 * 60 * 60 * 1000),
+    });
+    const succeedingUser = await User.create({
+      name: 'Purge Success',
+      email: 'purge-success@test.com',
+      deletedAt: new Date(Date.now() - 40 * 24 * 60 * 60 * 1000),
+    });
+
+    const previousConfig = cloudinary.config();
+    const previousDestroy = cloudinary.uploader.destroy;
+    let destroyOptions;
+    cloudinary.config({ cloud_name: 'test', api_key: 'test', api_secret: 'test' });
+    cloudinary.uploader.destroy = async (_id, options) => {
+      destroyOptions = options;
+      throw new Error('Cloudinary unavailable');
+    };
+
+    let result;
+    try {
+      result = await purgeDeletedAccounts();
+    } finally {
+      cloudinary.config(previousConfig);
+      cloudinary.uploader.destroy = previousDestroy;
+    }
+
+    assert.deepEqual(destroyOptions, {
+      resource_type: 'image',
+      invalidate: true,
+    });
+    assert.equal(result.failedAccounts, 1);
+    assert.equal(result.failures[0].accountId, String(failedUser._id));
+    assert.ok(await User.findById(failedUser._id));
+    assert.equal(await User.findById(succeedingUser._id), null);
   });
 });

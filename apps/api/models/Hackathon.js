@@ -193,6 +193,17 @@ const hackathonSchema = new mongoose.Schema(
         is_featured: {
             type: Boolean,
             default: false
+        },
+        isSponsored: {
+            type: Boolean,
+            default: false,
+            index: true
+        },
+        sponsorName: {
+            type: String,
+            default: "",
+            trim: true,
+            maxlength: 120
         }
     },
     {

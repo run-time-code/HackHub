@@ -10,7 +10,7 @@ const base = {
   isStaging: env === 'staging',
   isProd: env === 'production',
   port: Number(process.env.PORT || 5000),
-  mongoUri: process.env.MONGODB_URI || 'mongodb://localhost:27017/hackhub',
+  mongoUri: process.env.MONGODB_URI || '',
   // Each API instance keeps its own pool. Keep instances x pool below the
   // cluster connection limit; the defaults suit a 2-4 instance deployment on
   // a small Atlas tier.

@@ -1,4 +1,5 @@
 const { z } = require("zod");
+const { hasControlCharacters } = require("../src/utils/stringValidation");
 
 const OPTIONAL_URL_MESSAGE = "must be empty or a valid http(s) URL";
 
@@ -60,6 +61,17 @@ const proficiencyLevelSchema = z.enum([
     "expert"
 ]);
 
+const recommendationPreferencesSchema = z.object({
+    interests: z.array(
+        z.string()
+            .trim()
+            .min(1)
+            .max(80)
+            .refine(value => !hasControlCharacters(value))
+    ).max(10).optional(),
+    preferredMode: z.enum(["online", "offline", "hybrid"]).optional()
+}).passthrough();
+
 const updateProfileSchema = z.object({
     name: z.string().trim().min(1).max(100).optional(),
     bio: z.string().trim().max(500).optional(),
@@ -76,7 +88,7 @@ const updateProfileSchema = z.object({
     availability: z.enum(["available", "limited", "unavailable"]).optional(),
     lookingForTeam: z.boolean().optional(),
     discoverable: z.boolean().optional(),
-    preferences: z.record(z.string(), z.any()).optional()
+    preferences: recommendationPreferencesSchema.optional()
 }).strict().refine(
     data => Object.keys(data).length > 0,
     {

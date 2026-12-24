@@ -105,6 +105,8 @@ function serialize(doc) {
     is_active: obj.is_active !== undefined ? obj.is_active !== false : obj.isActive !== false,
     isHidden: Boolean(obj.is_hidden || obj.isHidden),
     isFeatured: Boolean(obj.is_featured || obj.isFeatured),
+    isSponsored: Boolean(obj.isSponsored),
+    sponsorName: obj.isSponsored ? (obj.sponsorName || '') : '',
     createdAt: obj.createdAt || null,
     updatedAt: obj.updatedAt || null,
   };

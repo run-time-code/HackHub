@@ -51,6 +51,11 @@ export default function HackathonCard({
           <p className="entry-organizer text-xs font-semibold uppercase tracking-wide text-emerald-800">
             {hackathon.organizer || "HACKHUB LISTING"}
           </p>
+          {hackathon.isSponsored && (
+            <p className="mt-1 text-xs font-semibold uppercase tracking-wide text-amber-800">
+              Sponsored{hackathon.sponsorName ? ` · ${hackathon.sponsorName}` : ""}
+            </p>
+          )}
           <h3 className="entry-title mt-1 text-lg font-semibold leading-snug text-slate-950">
             {hackathon.url ? (
               <a href={hackathon.url} target="_blank" rel="noreferrer" className="rounded-sm hover:text-emerald-800 focus-visible:outline-amber-700">
