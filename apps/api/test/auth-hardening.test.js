@@ -243,6 +243,45 @@ describe('authentication hardening', () => {
     assert.equal(unknown.body.message, exact.body.message);
   });
 
+  it('returns the same response when password-reset email delivery fails', async () => {
+    await User.create({
+      name: 'Reset Email Failure',
+      email: 'reset-email-failure@example.com',
+      emailVerified: true,
+    });
+
+    const resendApiKey = process.env.RESEND_API_KEY;
+    const emailFrom = process.env.EMAIL_FROM;
+    delete process.env.RESEND_API_KEY;
+    delete process.env.EMAIL_FROM;
+
+    try {
+      const known = await post('/auth/forgot-password', {
+        email: 'reset-email-failure@example.com',
+      });
+      const unknown = await post('/auth/forgot-password', {
+        email: 'nobody-reset@example.com',
+      });
+
+      assert.equal(known.res.status, 200);
+      assert.equal(unknown.res.status, 200);
+      assert.equal(known.body.message, unknown.body.message);
+      assert.match(known.body.message, /If the account exists/);
+    } finally {
+      if (resendApiKey === undefined) {
+        delete process.env.RESEND_API_KEY;
+      } else {
+        process.env.RESEND_API_KEY = resendApiKey;
+      }
+
+      if (emailFrom === undefined) {
+        delete process.env.EMAIL_FROM;
+      } else {
+        process.env.EMAIL_FROM = emailFrom;
+      }
+    }
+  });
+
   it('rejects OAuth login for a banned provider account', async () => {
     await User.create({
       name: 'Banned OAuth',

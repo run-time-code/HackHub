@@ -1,16 +1,17 @@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useNavigate, useSearchParams, Link } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
+import { useState } from "react";
 import { resetPasswordSchema } from "../../lib/validation/authSchemas";
 import { resetPassword } from "../../lib/api/auth";
+import { clearAuthLinkToken, getAuthLinkToken } from "../../lib/authLinkToken";
 import { useAuthMutation } from "../../lib/hooks/useAuthMutation";
 import PasswordInput from "./PasswordInput";
 import AuthErrorBanner from "./AuthErrorBanner";
 
 export default function ResetPasswordForm() {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
-  const token = searchParams.get("token");
+  const [token] = useState(() => getAuthLinkToken("reset"));
 
   const {
     register,
@@ -23,6 +24,7 @@ export default function ResetPasswordForm() {
   async function onSubmit(values) {
     try {
       await mutate(values);
+      clearAuthLinkToken(token);
       navigate("/auth?panel=login");
     } catch {
       // error already captured by useAuthMutation

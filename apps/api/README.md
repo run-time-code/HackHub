@@ -92,9 +92,11 @@ auth/profile routers use a plain `{ message, data }` shape.
 | POST | `/login` | `{ email, password }`; sets session cookies and returns `user` |
 | POST | `/refresh` | Rotates the access token after its 15-minute expiry |
 | POST | `/logout` | Clears the session cookies |
-| GET | `/verify-email?token=` | Verifies an email address |
+| GET | `/verify-email` | Serves the API-hosted verification handoff page when no `FRONTEND_URL` is configured |
+| POST | `/verify-email` | Verifies an email address using its handoff or token |
 | POST | `/resend-verification` | Re-sends the verification link |
-| POST | `/forgot-password` / `/reset-password` | Password reset flow |
+| GET | `/reset-password` | Serves the API-hosted password reset form when no `FRONTEND_URL` is configured |
+| POST | `/forgot-password` / `/reset-password` | Starts or completes the password reset flow |
 | GET | `/me` | Session restore (mirrors `/users/me`) |
 | GET | `/google`, `/github` | Same-window OAuth start; callbacks redirect to `FRONTEND_URL/?oauth=...` |
 
