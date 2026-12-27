@@ -775,6 +775,7 @@ const logout = async (req, res) => {
 // ==============================
 
 const forgotPassword = async (req, res) => {
+    const startedAt = Date.now();
     try {
         const { email } = req.body || {};
 
@@ -799,6 +800,14 @@ const forgotPassword = async (req, res) => {
 
         // Don't reveal whether account exists
         if (!user) {
+            await bcrypt.hash(
+                crypto.randomBytes(16).toString("hex"),
+                10
+            );
+            const elapsed = Date.now() - startedAt;
+            if (elapsed < 180) {
+                await new Promise(resolve => setTimeout(resolve, 180 - elapsed));
+            }
             return res.status(200).json({
                 message:
                     "If the account exists, a password reset email has been sent"
@@ -827,6 +836,11 @@ const forgotPassword = async (req, res) => {
             resetToken
         );
 
+        const elapsed = Date.now() - startedAt;
+        if (elapsed < 180) {
+            await new Promise(resolve => setTimeout(resolve, 180 - elapsed));
+        }
+
         return res.status(200).json({
             message:
                 "If the account exists, a password reset email has been sent"
@@ -834,9 +848,17 @@ const forgotPassword = async (req, res) => {
 
     } catch (error) {
         logAuthFailure("forgot_password", error);
+        const elapsed = Date.now() - startedAt;
+        if (elapsed < 180) {
+            await new Promise(resolve => setTimeout(resolve, 180 - elapsed));
+        }
 
-        return res.status(500).json({
-            message: "Server error"
+        // Provider/database failures must not turn forgotten-password into an
+        // account-enumeration oracle. Keep the public response indistinguishable
+        // for known and unknown accounts.
+        return res.status(200).json({
+            message:
+                "If the account exists, a password reset email has been sent"
         });
     }
 };

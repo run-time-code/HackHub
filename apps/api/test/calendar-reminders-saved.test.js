@@ -124,7 +124,7 @@ describe('calendar, reminders, saved hackathons and account settings', () => {
 
     const invalid = await api('GET', '/calendar?month=May-2030', undefined, { csrf: false });
     assert.equal(invalid.res.status, 400);
-    assert.match(invalid.body.error.message, /YYYY-MM/);
+    assert.equal(invalid.body.error.message, 'Request is invalid');
   });
 
   it('GET /calendar includes hackathons stored with camelCase date fields', async () => {

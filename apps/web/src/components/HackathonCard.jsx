@@ -59,7 +59,7 @@ export default function HackathonCard({
             ) : getTitle(hackathon)}
           </h3>
         </div>
-        {Number.isFinite(Number(hackathon.worthScore)) && (
+        {typeof hackathon.worthScore === "number" && Number.isFinite(hackathon.worthScore) && (
           <span className="shrink-0 rounded-lg bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800" aria-label={`Worth score ${hackathon.worthScore} out of 100`}>
             {hackathon.worthScore}/100
           </span>

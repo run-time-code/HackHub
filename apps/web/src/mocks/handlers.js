@@ -73,60 +73,99 @@ function hackathonCard(hackathon) {
 function recommendationCard(hackathon) {
   const profile = currentUser();
   const domains = [...(hackathon.domains || []), hackathon.theme].filter(Boolean);
+  const eventSkills = hackathon.skills || [];
+  const eventText = [
+    hackathon.title,
+    hackathon.description,
+    hackathon.problemStatement,
+    hackathon.theme,
+  ].filter(Boolean).join(" ");
   const factors = [];
-  const matches = (wanted, offered) => wanted.filter((value) =>
-    offered.some((candidate) => String(candidate).toLowerCase() === value.toLowerCase())
-  );
-  const interests = profile.preferences?.interests || [];
+  const normalize = (value) => String(value || "").toLowerCase().replace(/[^a-z0-9+#.]+/g, " ").trim().replace(/\s+/g, " ");
+  const domainGroups = [
+    ["ai ml", "ai machine learning", "ai", "ml", "machine learning", "artificial intelligence"],
+    ["web development", "web dev"],
+    ["fintech", "financial technology"],
+    ["healthcare", "health tech", "healthtech"],
+    ["cybersecurity", "cyber security"],
+    ["iot", "internet of things"],
+    ["cloud computing", "cloud"],
+    ["climate", "climate tech"],
+  ];
+  const domainMatch = (left, right) => {
+    const normalizedLeft = normalize(left);
+    const normalizedRight = normalize(right);
+    return normalizedLeft === normalizedRight || domainGroups.some((group) => {
+      const normalizedGroup = group.map(normalize);
+      return normalizedGroup.includes(normalizedLeft) && normalizedGroup.includes(normalizedRight);
+    });
+  };
+  const textMatch = (value) => ` ${normalize(eventText)} `.includes(` ${normalize(value)} `);
+  const matches = (wanted, offered, compare = (left, right) => normalize(left) === normalize(right)) =>
+    [...new Set(wanted.filter((value) => offered.some((candidate) => compare(value, candidate))))];
+  const interests = [
+    ...(profile.preferences?.interests || []),
+    ...(profile.preferences?.domains || []),
+  ];
   const skills = profile.skills || [];
-  const matchedInterests = matches(interests, domains);
-  const matchedSkills = matches(skills, hackathon.skills || []);
+  const technologies = profile.preferences?.technologies || [];
+  const ideas = profile.preferences?.ideas || profile.preferences?.hackathonIdeas || [];
+  const matchedInterests = matches(interests, domains, domainMatch);
+  const matchedSkills = matches(skills, eventSkills);
+  const matchedTechnologies = technologies.filter((technology) =>
+    eventSkills.some((skill) => normalize(skill) === normalize(technology)) || textMatch(technology)
+  );
+  const ideaKeywords = [...new Set(ideas.flatMap((idea) =>
+    normalize(idea).split(" ").filter((word) => word.length > 2)
+  ))];
+  const matchedIdeaKeywords = ideaKeywords.filter(textMatch);
   if (interests.length) factors.push({
-    key: "interests",
-    label: "Interest match",
-    earned: Math.round(20 * matchedInterests.length / interests.length),
-    possible: 20,
+    key: "domain",
+    label: "Domain match",
+    earned: Math.round(25 * matchedInterests.length / interests.length),
+    possible: 25,
   });
   if (skills.length) factors.push({
-    key: "skills",
+    key: "skill",
     label: "Skill match",
     earned: Math.round(20 * matchedSkills.length / skills.length),
     possible: 20,
   });
-  if (profile.preferences?.preferredMode) factors.push({
-    key: "mode",
-    label: "Format preference",
-    earned: String(hackathon.mode).toLowerCase() === String(profile.preferences.preferredMode).toLowerCase() ? 10 : 0,
-    possible: 10,
-  });
-  const dates = [hackathon.registrationDeadline, hackathon.submissionDeadline, hackathon.startsAt].filter(Boolean);
-  if (dates.length) factors.push({
-    key: "dates",
-    label: "Upcoming dates",
-    earned: dates.some((date) => new Date(date) >= new Date()) ? 20 : 0,
+  if (technologies.length) factors.push({
+    key: "technology",
+    label: "Technology match",
+    earned: Math.round(20 * matchedTechnologies.length / technologies.length),
     possible: 20,
   });
-  if (hackathon.prizePool) factors.push({ key: "prize", label: "Prize information", earned: 10, possible: 10 });
-  const complete = [hackathon.description, hackathon.organizer, hackathon.url, domains.length || (hackathon.skills || []).length].filter(Boolean).length;
-  factors.push({ key: "details", label: "Listing details", earned: complete * 5, possible: 20 });
+  if (ideaKeywords.length) factors.push({
+    key: "idea",
+    label: "Idea keyword match",
+    earned: Math.round(20 * matchedIdeaKeywords.length / ideaKeywords.length),
+    possible: 20,
+  });
+  const recommendationReasons = [
+    ...matchedInterests.map((value) => `Matches your interest in ${value}`),
+    ...matchedSkills.map((value) => `Matches your ${value} skill`),
+    ...matchedTechnologies.map((value) => `Matches your interest in ${value}`),
+    ...(matchedIdeaKeywords.length
+      ? [`Matches idea keywords: ${matchedIdeaKeywords.slice(0, 4).join(", ")}`]
+      : []),
+  ];
+  if (!recommendationReasons.length) return null;
+
   const earned = factors.reduce((sum, factor) => sum + factor.earned, 0);
   const possible = factors.reduce((sum, factor) => sum + factor.possible, 0);
   return {
     ...hackathonCard(hackathon),
-    worthScore: possible ? Math.round(earned / possible * 100) : 0,
+    worthScore: possible ? Math.round(earned / possible * 100) : null,
+    matchType: "personalized",
     scoreBreakdown: {
       earned,
       possible,
       factors,
-      methodology: "Profile fit, upcoming dates, disclosed prize, and listing completeness. A heuristic, not a prediction of event outcomes.",
+      methodology: "Weighted overlap with profile domains, skills, technologies and idea keywords.",
     },
-    recommendationReasons: [
-      ...matchedInterests.map((value) => `Matches your interest in ${value}`),
-      ...matchedSkills.map((value) => `Uses your ${value} skill`),
-      String(hackathon.mode).toLowerCase() === String(profile.preferences?.preferredMode || "").toLowerCase()
-        ? `Matches your ${String(hackathon.mode).toLowerCase()} format preference`
-        : "",
-    ].filter(Boolean),
+    recommendationReasons,
   };
 }
 
@@ -576,7 +615,10 @@ const sessionHandlers = [
       me.preferences = {
         ...me.preferences,
         ...(Array.isArray(input.interests) ? { interests: [...input.interests] } : {}),
+        ...(Array.isArray(input.technologies) ? { technologies: [...input.technologies] } : {}),
+        ...(Array.isArray(input.ideas) ? { ideas: [...input.ideas] } : {}),
         ...(input.preferredMode ? { preferredMode: input.preferredMode } : {}),
+        recommendationSetupComplete: true,
       };
     }
     me.updatedAt = nowIso();
@@ -726,9 +768,53 @@ const metadataHandlers = [
   http.get(endpoint("/hackathons/recommendations"), async ({ request }) => {
     await settle(60);
     const limit = Math.min(Math.max(Number(new URL(request.url).searchParams.get("limit")) || 12, 1), 50);
-    const items = hackathons().filter((item) => item.isActive !== false).map(recommendationCard)
-      .sort((a, b) => b.worthScore - a.worthScore || a.title.localeCompare(b.title))
-      .slice(0, limit);
+    const alreadyRegistered = new Set(
+      savedHackathons()
+        .filter((entry) => ["registered", "ongoing", "completed"].includes(entry.status))
+        .map((entry) => String(entry.hackathon))
+    );
+    const seen = new Set();
+    const candidates = hackathons()
+      .filter((item) =>
+        item.isActive !== false
+        && !alreadyRegistered.has(String(item.id))
+        && !alreadyRegistered.has(String(item.slug))
+      )
+      .filter((item) => {
+        const key = String(item.url || item.slug || item.id).trim().toLowerCase().replace(/\/+$/, "");
+        if (!key || seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      })
+      .map(recommendationCard)
+      .filter(Boolean)
+      .sort((a, b) => b.worthScore - a.worthScore || a.title.localeCompare(b.title));
+    const profile = currentUser();
+    const hasProfileSignals = Boolean(
+      profile.skills?.length
+      || profile.preferences?.interests?.length
+      || profile.preferences?.domains?.length
+      || profile.preferences?.technologies?.length
+      || profile.preferences?.ideas?.length
+      || profile.preferences?.hackathonIdeas?.length
+    );
+    const items = candidates.length
+      ? candidates.slice(0, limit)
+      : hasProfileSignals
+        ? []
+        : hackathons()
+        .filter((item) =>
+          item.isActive !== false
+          && !alreadyRegistered.has(String(item.id))
+          && !alreadyRegistered.has(String(item.slug))
+        )
+        .slice(0, limit)
+        .map((item) => ({
+          ...hackathonCard(item),
+          worthScore: null,
+          matchType: "general",
+          recommendationReasons: ["Active listing available to explore"],
+        }));
     return ok({ items, total: items.length, candidateCount: items.length });
   }),
 

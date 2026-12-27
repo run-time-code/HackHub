@@ -43,8 +43,11 @@ export async function getHackathonFacets() {
   return data;
 }
 
-export async function getHackathonRecommendations({ limit = 12 } = {}) {
-  const data = await apiRequest(`/hackathons/recommendations?limit=${encodeURIComponent(limit)}`);
+export async function getHackathonRecommendations({ limit = 12, signal } = {}) {
+  const data = await apiRequest(
+    `/hackathons/recommendations?limit=${encodeURIComponent(limit)}`,
+    { signal }
+  );
   return {
     items: collectionFrom(data, ["items", "results", "hackathons"]),
     total: Number(data?.total) || 0,

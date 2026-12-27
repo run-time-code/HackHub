@@ -292,7 +292,7 @@ describe('authentication hardening', () => {
   });
 
   it('rejects OAuth linking to a banned local account', async () => {
-    await User.create({
+    const bannedLink = await User.create({
       name: 'Banned Link',
       email: 'banned-link@example.com',
       emailVerified: true,
@@ -319,6 +319,7 @@ describe('authentication hardening', () => {
 
     await completeOAuthLogin(
       {
+        oauthLinkUserId: String(bannedLink._id),
         user: {
           provider: 'github',
           id: 'github-banned-link',
@@ -335,5 +336,47 @@ describe('authentication hardening', () => {
 
     const stored = await User.findOne({ email: 'banned-link@example.com' });
     assert.equal(stored.githubId, undefined);
+  });
+
+  it('redirects browser OAuth linking success to the SPA', async () => {
+    const link = await User.create({
+      name: 'Browser Link',
+      email: 'browser-link@example.com',
+      emailVerified: true,
+    });
+    const res = {
+      statusCode: null,
+      location: null,
+      redirect(location) {
+        this.location = location;
+        return this;
+      },
+      status(code) {
+        this.statusCode = code;
+        return this;
+      },
+      json(payload) {
+        this.body = payload;
+        return this;
+      },
+    };
+
+    await completeOAuthLogin(
+      {
+        oauthLinkUserId: String(link._id),
+        user: {
+          provider: 'google',
+          id: 'google-browser-link',
+          displayName: 'Browser Link',
+          emails: [{ value: 'browser-link@example.com', verified: true }],
+        },
+        get: () => 'text/html',
+      },
+      res
+    );
+
+    assert.match(res.location, /oauth=google_link_success/);
+    const stored = await User.findById(link._id);
+    assert.equal(stored.googleId, 'google-browser-link');
   });
 });

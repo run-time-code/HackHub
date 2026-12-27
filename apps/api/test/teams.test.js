@@ -238,7 +238,7 @@ describe('teams', () => {
     );
 
     assert.equal(res.status, 403);
-    assert.equal(body.error.code, 'TEAM_FORBIDDEN');
+    assert.equal(body.error.code, 'FORBIDDEN');
   });
 
   it('PATCH /teams/:id lets the leader edit allowed fields only', async () => {
@@ -254,7 +254,7 @@ describe('teams', () => {
     );
 
     assert.equal(res.status, 400);
-    assert.match(body.error.message, /cannot be changed/);
+    assert.equal(body.error.message, 'Request is invalid');
 
     const ok = await api(
       'PATCH',

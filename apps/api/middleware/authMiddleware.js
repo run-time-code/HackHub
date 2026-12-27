@@ -2,6 +2,7 @@ const jwt = require("jsonwebtoken");
 const User = require("../models/User");
 // Structured logger (avoids console.* which bypasses pino-http).
 const logger = require("../src/utils/logger");
+const config = require("../src/config");
 
 // Accept the httpOnly accessToken cookie as well as an Authorization:
 // Bearer header so API clients and tests can authenticate too.
@@ -19,7 +20,7 @@ const extractToken = (req) => {
 // to JWT_SECRET), while tests and older tokens use JWT_SECRET. Accept both
 // until the legacy secret is retired, matching src/middleware/requireAuth.js.
 const secrets = () =>
-    [process.env.JWT_SECRET, process.env.ACCESS_TOKEN_SECRET].filter(
+    [config.jwtSecret, process.env.JWT_SECRET, process.env.ACCESS_TOKEN_SECRET].filter(
         (secret) => typeof secret === "string" && secret.length > 0
     );
 

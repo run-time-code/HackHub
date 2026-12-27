@@ -63,8 +63,9 @@ const apiLimiter = rateLimit({
 function createApp() {
   const app = express();
 
-  // Trust the production proxy so client IP-based protections work.
-  app.set('trust proxy', 1);
+  // Trust proxy forwarding only when explicitly configured. This prevents a
+  // direct client from supplying a rotating X-Forwarded-For chain.
+  app.set('trust proxy', config.trustProxyHops);
 
   app.use(requestId);
 
@@ -92,7 +93,7 @@ function createApp() {
   );
 
   app.use(
-    cookieParser(process.env.COOKIE_SECRET || config.jwtSecret)
+    cookieParser(config.cookieSecret || (config.isDev ? config.jwtSecret : ''))
   );
 
   app.use(express.json({ limit: '100kb' }));

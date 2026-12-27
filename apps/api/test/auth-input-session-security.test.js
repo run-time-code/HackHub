@@ -182,4 +182,38 @@ describe('authentication and onboarding input/session safeguards', () => {
     assert.equal(responseBody.error.message, 'Something went wrong');
     assert.equal(responseBody.error.stack, undefined);
   });
+
+  it('preserves service-level HTTP status contracts', () => {
+    for (const [status, code, expectedStatus = status] of [
+      [409, 'CONFLICT'],
+      [410, 'GONE'],
+      [429, 'RATE_LIMITED'],
+      [503, 'SERVICE_UNAVAILABLE'],
+      [418, 'HTTP_ERROR'],
+      [501, 'HTTP_ERROR'],
+      [599, 'HTTP_ERROR'],
+      [399, 'INTERNAL_ERROR', 500],
+      [600, 'INTERNAL_ERROR', 500],
+    ]) {
+      let responseStatus;
+      let responseBody;
+      const response = {
+        status(value) {
+          responseStatus = value;
+          return this;
+        },
+        json(body) {
+          responseBody = body;
+        },
+      };
+      errorHandler(
+        { status, message: 'Service contract error' },
+        { id: 'request-id' },
+        response,
+        () => {}
+      );
+      assert.equal(responseStatus, expectedStatus);
+      assert.equal(responseBody.error.code, code);
+    }
+  });
 });

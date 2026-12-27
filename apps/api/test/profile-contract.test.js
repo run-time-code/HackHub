@@ -17,6 +17,7 @@ const { MongoMemoryServer } = require('mongodb-memory-server');
 const config = require('../src/config');
 const createApp = require('../src/app');
 const cloudinary = require('../config/cloudinary');
+const { validateImageMagicBytes } = require('../middleware/uploadMiddleware');
 const User = require('../models/User');
 
 describe('profile contract', () => {
@@ -235,6 +236,17 @@ describe('profile contract', () => {
 
     const empty = await put('/users/me', {});
     assert.equal(empty.res.status, 400);
+  });
+
+  it('accepts only matching image magic bytes before storage', () => {
+    assert.equal(validateImageMagicBytes({
+      mimetype: 'image/png',
+      buffer: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0]),
+    }), true);
+    assert.equal(validateImageMagicBytes({
+      mimetype: 'image/png',
+      buffer: Buffer.from('not an image'),
+    }), false);
   });
 
   it('prunes skill proficiency when skills are removed via PUT /users/skills', async () => {

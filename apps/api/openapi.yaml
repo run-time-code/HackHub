@@ -26,6 +26,10 @@ tags:
     description: User saved-hackathon tracking
   - name: Operations
     description: Health and metrics
+  - name: Users
+    description: Account and profile operations
+  - name: Administration
+    description: Administrative account and catalogue operations
 
 paths:
 

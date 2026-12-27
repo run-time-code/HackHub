@@ -1,6 +1,6 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -26,7 +26,11 @@ import PageLoading from "../../components/ui/PageLoading";
 import { useAuth } from "../../context/auth-context";
 import { useDocumentTitle } from "../../lib/hooks/useDocumentTitle";
 import { getMyProfile } from "../../lib/api/users";
-import { getSavedHackathons } from "../../lib/api/hackathons";
+import {
+  getHackathonRecommendations,
+  getSavedHackathons,
+  saveHackathon,
+} from "../../lib/api/hackathons";
 import { listMyTeams, listHackathons, discoverUsers } from "../../lib/api/teams";
 import { listMyRequests } from "../../lib/api/requests";
 import { listNotifications } from "../../lib/api/notifications";
@@ -46,6 +50,67 @@ import {
 import { profileChecklist } from "../../lib/profile";
 import { isPending, requestCounts, requestDirection } from "../../lib/requests";
 import { errorMessage } from "../../lib/api/http";
+import { useToast } from "../../providers/ToastProvider";
+
+function RecommendationCard({ hackathon, onSave, isSaving, isSaved }) {
+  const id = String(hackathon.id || hackathon._id || hackathon.slug || "");
+  const detailsId = hackathon.slug || id;
+  const isScored = typeof hackathon.worthScore === "number"
+    && Number.isFinite(hackathon.worthScore);
+  const matchLabel = isScored
+    ? `${hackathon.worthScore}% match`
+    : hackathon.matchType === "popular"
+      ? "Popular"
+      : "Open pick";
+  const deadline = hackathon.registrationDeadline || hackathon.registration_deadline;
+
+  return (
+    <article className="dash-recommendation">
+      <div className="dash-recommendation__head">
+        <h3 className="dash-recommendation__title">
+          <Link to={`/discover/${encodeURIComponent(detailsId)}`}>
+            {hackathon.title || "Hackathon"}
+          </Link>
+        </h3>
+        <span className="dash-recommendation__match">{matchLabel}</span>
+      </div>
+      <p className="dash-recommendation__organizer">
+        {hackathon.organizer || "HackHub listing"}
+        {hackathon.mode ? ` · ${String(hackathon.mode).toLowerCase()}` : ""}
+        {deadline ? ` · Register by ${formatDate(deadline, "d MMM yyyy")}` : ""}
+      </p>
+      {hackathon.description && (
+        <p className="dash-recommendation__description">{hackathon.description}</p>
+      )}
+      {hackathon.recommendationReasons?.length > 0 && (
+        <ul className="dash-recommendation__reasons" aria-label="Why this is recommended">
+          {hackathon.recommendationReasons.slice(0, 3).map((reason) => (
+            <li key={reason}>{reason}</li>
+          ))}
+        </ul>
+      )}
+      <div className="dash-recommendation__actions">
+        <Button to={`/discover/${encodeURIComponent(detailsId)}`} size="sm" variant="secondary">
+          View details
+        </Button>
+        {hackathon.url && (
+          <Button href={hackathon.url} size="sm" variant="ghost">
+            Register
+          </Button>
+        )}
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={() => onSave(id)}
+          loading={isSaving}
+          disabled={isSaved || !id}
+        >
+          {isSaved ? "Saved" : "Save"}
+        </Button>
+      </div>
+    </article>
+  );
+}
 
 function greeting() {
   const hour = new Date().getHours();
@@ -80,6 +145,10 @@ function DashStat({ to, icon: Icon, label, value, note }) {
 export default function Dashboard() {
   useDocumentTitle("The desk");
   const { user } = useAuth();
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const [savingRecommendationId, setSavingRecommendationId] = useState("");
+  const [savedRecommendationIds, setSavedRecommendationIds] = useState([]);
 
   const profileQuery = useQuery({
     queryKey: queryKeys.profile,
@@ -104,6 +173,10 @@ export default function Dashboard() {
     queryKey: queryKeys.hackathons({ surface: "dashboard" }),
     queryFn: ({ signal }) => listHackathons({ limit: 50 }, { signal }),
   });
+  const recommendationsQuery = useQuery({
+    queryKey: queryKeys.recommendations,
+    queryFn: ({ signal }) => getHackathonRecommendations({ limit: 4, signal }),
+  });
   const statsQuery = useQuery({
     queryKey: queryKeys.stats,
     queryFn: ({ signal }) => getPlatformStats({ signal }),
@@ -124,7 +197,20 @@ export default function Dashboard() {
     [hackathonsQuery.data]
   );
   const stats = statsQuery.data || {};
-  const savedHackathons = savedHackathonsQuery.data || [];
+  const savedHackathons = useMemo(
+    () => savedHackathonsQuery.data || [],
+    [savedHackathonsQuery.data]
+  );
+  const savedHackathonIds = useMemo(
+    () => new Set(savedHackathons.map((record) => {
+      const hackathon = record.hackathon || record;
+      return String(
+        hackathon.id || hackathon._id || hackathon.slug || record.hackathonId || ""
+      );
+    })),
+    [savedHackathons]
+  );
+  const recommendations = recommendationsQuery.data?.items || [];
   const ledTeamIds = useMemo(
     () => teams.filter((team) => team.leader === meId).map((team) => team.id),
     [teams, meId]
@@ -176,6 +262,23 @@ export default function Dashboard() {
     .slice(0, 4);
 
   const recentActivity = notifications.slice(0, 4);
+
+  async function saveRecommendedHackathon(id) {
+    if (!id) return;
+    setSavingRecommendationId(id);
+    try {
+      await saveHackathon(id);
+      setSavedRecommendationIds((current) =>
+        current.includes(id) ? current : [...current, id]
+      );
+      await queryClient.invalidateQueries({ queryKey: ["saved-hackathons"] });
+      toast.success("Hackathon saved", "You can find it in your saved listings.");
+    } catch (error) {
+      toast.error("Could not save this hackathon", errorMessage(error));
+    } finally {
+      setSavingRecommendationId("");
+    }
+  }
 
   if (profileQuery.isLoading) {
     return <PageLoading label="Opening your desk" rows={2} />;
@@ -308,6 +411,71 @@ export default function Dashboard() {
 
       <div className="dash-columns">
         <div className="dash-column">
+          <section className="dash-panel" aria-labelledby="recommendations-title">
+            <div className="dash-panel__head">
+              <h2 className="dash-panel__title" id="recommendations-title">
+                Recommended for you <span>{recommendations.length}</span>
+              </h2>
+              <Link to="/discover" className="eyebrow eyebrow--plain">
+                All hackathons <ArrowUpRight size={12} aria-hidden="true" />
+              </Link>
+            </div>
+            {recommendationsQuery.isLoading ? (
+              <div className="dash-recommendation-grid" aria-busy="true" aria-label="Loading recommendations">
+                {[1, 2, 3].map((item) => (
+                  <div className="dash-recommendation-skeleton" key={item}>
+                    <span className="skeleton skeleton--text" style={{ width: "65%" }} />
+                    <span className="skeleton skeleton--text" style={{ width: "35%" }} />
+                    <span className="skeleton skeleton--text" style={{ width: "90%" }} />
+                    <span className="skeleton skeleton--text" style={{ width: "75%" }} />
+                  </div>
+                ))}
+              </div>
+            ) : recommendationsQuery.isError ? (
+              <div className="alert alert--warning" role="alert">
+                <Inbox aria-hidden="true" />
+                <div className="alert__body">
+                  <strong>Recommendations could not load.</strong>
+                  <p>{errorMessage(recommendationsQuery.error, "Try again in a moment.")}</p>
+                  <Button size="sm" variant="ghost" onClick={() => recommendationsQuery.refetch()}>
+                    Try again
+                  </Button>
+                </div>
+              </div>
+            ) : recommendations.length ? (
+              <div className="dash-recommendation-grid">
+                {recommendations.map((hackathon) => {
+                  const id = String(hackathon.id || hackathon._id || hackathon.slug || "");
+                  return (
+                    <RecommendationCard
+                      key={id}
+                      hackathon={hackathon}
+                      onSave={saveRecommendedHackathon}
+                      isSaving={savingRecommendationId === id}
+                      isSaved={savedRecommendationIds.includes(id) || savedHackathonIds.has(id)}
+                    />
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="dash-recommendation-empty">
+                <Compass aria-hidden="true" />
+                <div>
+                  <strong>No matching open hackathons yet.</strong>
+                  <p>Update your interests or browse every active listing.</p>
+                  <div className="cluster" style={{ marginTop: 10 }}>
+                    <Button to="/profile#recommendation-interests" size="sm" variant="secondary">
+                      Update interests
+                    </Button>
+                    <Button to="/discover" size="sm" variant="ghost">
+                      Explore listings
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            )}
+          </section>
+
           <section className="dash-panel" aria-labelledby="saved-hackathons-title">
             <div className="dash-panel__head">
               <h2 className="dash-panel__title" id="saved-hackathons-title">Saved hackathons <span>{String(savedHackathons.length).padStart(2, "0")}</span></h2>

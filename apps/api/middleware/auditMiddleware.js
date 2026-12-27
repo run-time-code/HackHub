@@ -45,6 +45,20 @@ const AUTH_EVENTS = [
     }
 ];
 
+const SENSITIVE_EVENTS = [
+    { method: "PUT", path: "/api/users/change-password", event: "account.password_changed" },
+    { method: "PUT", path: "/api/users/me/change-password", event: "account.password_changed" },
+    { method: "POST", path: "/api/users/revoke-sessions", event: "account.sessions_revoked" },
+    { method: "GET", path: "/api/users/export", event: "account.data_exported" },
+    { method: "GET", path: "/api/users/me/export", event: "account.data_exported" },
+    { method: "DELETE", path: "/api/users/me", event: "account.deleted" },
+    { method: "PATCH", path: /^\/api\/admin\/hackathons\/[^/]+\/visibility$/, event: "admin.hackathon_visibility_changed" },
+    { method: "PATCH", path: /^\/api\/admin\/hackathons\/[^/]+\/featured$/, event: "admin.hackathon_featured_changed" },
+    { method: "PATCH", path: /^\/api\/admin\/hackathons\/[^/]+$/, event: "admin.hackathon_updated" },
+    { method: "PATCH", path: /^\/api\/admin\/users\/[^/]+\/ban$/, event: "admin.user_banned" },
+    { method: "PATCH", path: /^\/api\/admin\/users\/[^/]+\/unban$/, event: "admin.user_unbanned" }
+];
+
 const auditMiddleware = (req, res, next) => {
     const requestPath = req.path.replace(/\/+$/, "") || "/";
 
@@ -53,6 +67,15 @@ const auditMiddleware = (req, res, next) => {
             item.method === req.method &&
             item.path === requestPath
     );
+
+    if (!eventDefinition) {
+        eventDefinition = SENSITIVE_EVENTS.find((item) =>
+            item.method === req.method &&
+            (typeof item.path === "string"
+                ? item.path === requestPath
+                : item.path.test(requestPath))
+        );
+    }
 
     // Record OAuth callback outcomes.
     if (
@@ -80,6 +103,16 @@ const auditMiddleware = (req, res, next) => {
         // Redirects (e.g. passport's failureRedirect) are not successes.
         const success =
             statusCode >= 200 && statusCode < 300;
+
+        // Admin mutations are recorded only after a successful mutation.
+        // Failed authorization or controller operations must not create a
+        // misleading "banned"/"changed" audit record.
+        if (
+            eventDefinition.event.startsWith("admin.") &&
+            !success
+        ) {
+            return;
+        }
 
         // OAuth callbacks leave the raw provider profile on req.user; use
         // the application user id stashed by the controller when present,

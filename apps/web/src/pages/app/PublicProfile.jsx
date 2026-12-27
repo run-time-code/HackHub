@@ -24,7 +24,7 @@ import Button from "../../components/ui/Button";
 import EmptyState from "../../components/ui/EmptyState";
 import PageLoading from "../../components/ui/PageLoading";
 import InviteDialog from "../../components/teams/InviteDialog";
-import { getPublicProfile } from "../../lib/api/users";
+import { getPublicProfile, getSkillTaxonomy } from "../../lib/api/users";
 import { queryKeys } from "../../lib/queryClient";
 import { errorMessage } from "../../lib/api/http";
 import { useAuth } from "../../context/auth-context";
@@ -68,6 +68,11 @@ export default function PublicProfile() {
     queryKey: queryKeys.publicProfile(id),
     queryFn: ({ signal }) => getPublicProfile(id, { signal }),
     enabled: Boolean(id),
+  });
+  const taxonomyQuery = useQuery({
+    queryKey: queryKeys.skills,
+    queryFn: () => getSkillTaxonomy(),
+    staleTime: 30 * 60_000,
   });
   const profile = profileQuery.data;
   const isOwner = Boolean(profile && (profile.id === user?.id || profile.id === user?._id));
@@ -128,6 +133,20 @@ export default function PublicProfile() {
   const sortedSkills = [...(profile.skills || [])].sort((a, b) =>
     a.localeCompare(b, "en", { sensitivity: "base" })
   );
+  const taxonomy = taxonomyQuery.data || {};
+  const taxonomyEntries = Object.entries(taxonomy);
+  const skillGroups = [];
+  for (const skill of sortedSkills) {
+    const match = taxonomyEntries.find(([, skills]) =>
+      (Array.isArray(skills) ? skills : []).some(
+        (entry) => entry.toLowerCase() === skill.toLowerCase()
+      )
+    );
+    const category = match?.[0] || "Other";
+    const group = skillGroups.find((entry) => entry.category === category);
+    if (group) group.skills.push(skill);
+    else skillGroups.push({ category, skills: [skill] });
+  }
 
   return (
     <div className="container public-profile">
@@ -294,28 +313,35 @@ export default function PublicProfile() {
               Toolkit <span>{sortedSkills.length}</span>
             </h2>
             {sortedSkills.length ? (
-              sortedSkills.map((skill) => {
-                const level = String(profile.skillProficiency?.[skill] || "intermediate").toLowerCase();
-                const filled = LEVEL_FILL[level] || 3;
-                return (
-                  <div className="skill-meter" key={skill}>
-                    <div className="skill-meter__head">
-                      <span className="skill-meter__name">{skill}</span>
-                      <span className="skill-meter__level">{titleCase(level)}</span>
-                    </div>
-                    <div className="skill-meter__track" aria-hidden="true">
-                      {Array.from({ length: 5 }).map((_, index) => (
-                        <span
-                          className={`skill-meter__seg ${index < filled ? "is-filled" : ""} ${
-                            level === "expert" ? "skill-meter__seg--expert" : ""
-                          }`}
-                          key={index}
-                        />
-                      ))}
-                    </div>
+              <div className="skill-categories">
+                {skillGroups.map((group) => (
+                  <div className="skill-category" key={group.category}>
+                    <h3 className="skill-category__title">{group.category}</h3>
+                    {group.skills.map((skill) => {
+                      const level = String(profile.skillProficiency?.[skill] || "intermediate").toLowerCase();
+                      const filled = LEVEL_FILL[level] || 3;
+                      return (
+                        <div className="skill-meter" key={skill}>
+                          <div className="skill-meter__head">
+                            <span className="skill-meter__name">{skill}</span>
+                            <span className="skill-meter__level">{titleCase(level)}</span>
+                          </div>
+                          <div className="skill-meter__track" aria-hidden="true">
+                            {Array.from({ length: 5 }).map((_, index) => (
+                              <span
+                                className={`skill-meter__seg ${index < filled ? "is-filled" : ""} ${
+                                  level === "expert" ? "skill-meter__seg--expert" : ""
+                                }`}
+                                key={index}
+                              />
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
-                );
-              })
+                ))}
+              </div>
             ) : (
               <p className="profile-bio profile-bio--empty">No tools listed yet.</p>
             )}

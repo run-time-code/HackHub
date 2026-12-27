@@ -1,6 +1,57 @@
 
 const User = require("../models/User");
 
+const listUsers = async (req, res) => {
+    try {
+        const page = Math.min(Math.max(Number.parseInt(req.query.page, 10) || 1, 1), 1000);
+        const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 20, 1), 100);
+        const search = typeof req.query.search === "string"
+            ? req.query.search.trim().slice(0, 100)
+            : "";
+
+        const filter = { deletedAt: null };
+        if (search) {
+            const safeSearch = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            filter.$or = [
+                { name: { $regex: safeSearch, $options: "i" } },
+                { email: { $regex: safeSearch, $options: "i" } }
+            ];
+        }
+
+        const [users, total] = await Promise.all([
+            User.find(filter)
+                .select("_id name email role banned bannedAt emailVerified createdAt")
+                .sort({ createdAt: -1 })
+                .skip((page - 1) * limit)
+                .limit(limit)
+                .lean(),
+            User.countDocuments(filter)
+        ]);
+
+        return res.status(200).json({
+            users: users.map((user) => ({
+                id: user._id,
+                name: user.name,
+                email: user.email,
+                role: user.role,
+                banned: user.banned === true,
+                bannedAt: user.bannedAt,
+                emailVerified: user.emailVerified === true,
+                createdAt: user.createdAt
+            })),
+            pagination: {
+                page,
+                limit,
+                total,
+                pages: Math.ceil(total / limit)
+            }
+        });
+    } catch (error) {
+        console.error("List users error:", error);
+        return res.status(500).json({ message: "Server error" });
+    }
+};
+
 // Ban a user
 const banUser = async (req, res) => {
     try {
@@ -105,6 +156,7 @@ const unbanUser = async (req, res) => {
 };
 
 module.exports = {
+    listUsers,
     banUser,
     unbanUser
 };

@@ -11,6 +11,8 @@ export function useOnboardingProgress(userKey) {
       return {
         skills: Array.isArray(parsed.skills) ? parsed.skills.filter((item) => typeof item === "string") : [],
         interests: Array.isArray(parsed.interests) ? parsed.interests.filter((item) => typeof item === "string") : [],
+        technologies: Array.isArray(parsed.technologies) ? parsed.technologies.filter((item) => typeof item === "string") : [],
+        ideas: Array.isArray(parsed.ideas) ? parsed.ideas.filter((item) => typeof item === "string") : [],
         preferredMode: ["online", "offline", "hybrid"].includes(parsed.preferredMode) ? parsed.preferredMode : "",
         location: typeof parsed.location === "string" ? parsed.location : "",
       };

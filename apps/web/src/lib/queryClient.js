@@ -29,6 +29,7 @@ export const queryKeys = {
   skills: ["skills", "taxonomy"],
   stats: ["platform", "stats"],
   dashboard: ["dashboard", "summary"],
+  recommendations: ["hackathons", "recommendations"],
   hackathons: (filters = {}) => ["hackathons", filters],
   teammates: (filters = {}) => ["users", "discover", filters],
   myTeams: ["teams", "mine"],
