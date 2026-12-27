@@ -77,8 +77,8 @@ router.get("/csrf-token", csrfTokenLimiter, (req, res) => {
 router.get(
     "/google",
     oauthStartLimiter,
-    issueOAuthState,
     requireOAuthConfig("google"),
+    issueOAuthState,
     (req, res, next) =>
         passport.authenticate("google", {
             scope: ["profile", "email"],
@@ -97,13 +97,26 @@ router.get(
     }),
     completeOAuthLogin
 );
+router.get(
+    "/google/link",
+    requireAuth,
+    oauthStartLimiter,
+    requireOAuthConfig("google"),
+    issueOAuthState,
+    (req, res, next) =>
+        passport.authenticate("google", {
+            scope: ["profile", "email"],
+            session: false,
+            state: req.oauthState
+        })(req, res, next)
+);
 
 // GitHub OAuth
 router.get(
     "/github",
     oauthStartLimiter,
-    issueOAuthState,
     requireOAuthConfig("github"),
+    issueOAuthState,
     (req, res, next) =>
         passport.authenticate("github", {
             scope: ["user:email"],
@@ -121,6 +134,19 @@ router.get(
         failureRedirect: "/api/auth/oauth-failed"
     }),
     completeOAuthLogin
+);
+router.get(
+    "/github/link",
+    requireAuth,
+    oauthStartLimiter,
+    requireOAuthConfig("github"),
+    issueOAuthState,
+    (req, res, next) =>
+        passport.authenticate("github", {
+            scope: ["user:email"],
+            session: false,
+            state: req.oauthState
+        })(req, res, next)
 );
 
 // OAuth failure

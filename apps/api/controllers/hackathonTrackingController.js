@@ -50,7 +50,7 @@ const saveHackathon = async (req, res) => {
         const user = req.user.id;
 
         if (!hackathon) {
-            console.log("Hackathon ID is required");
+            logger.warn({ operation: "save_hackathon" }, "Hackathon ID is required");
 
             return res.status(400).json({
                 message: "Hackathon ID is required"
@@ -93,7 +93,7 @@ const saveHackathon = async (req, res) => {
         });
 
     } catch (error) {
-        console.error("Save hackathon error:", error);
+        logger.error({ operation: "save_hackathon", errorType: error?.name || "Error" }, "Save hackathon failed");
 
         return res.status(500).json({
             message: "Server error"
@@ -110,7 +110,7 @@ const unsaveHackathon = async (req, res) => {
         const user = req.user.id;
 
         if (!hackathon) {
-            console.log("Hackathon ID is required");
+            logger.warn({ operation: "unsave_hackathon" }, "Hackathon ID is required");
 
             return res.status(400).json({
                 message: "Hackathon ID is required"
@@ -131,7 +131,7 @@ const unsaveHackathon = async (req, res) => {
         });
 
         if (!deleted) {
-            console.log("Hackathon already unsaved");
+            logger.info({ operation: "unsave_hackathon" }, "Hackathon already unsaved");
 
             return res.status(200).json({
                 message: "Hackathon already unsaved"
@@ -145,7 +145,7 @@ const unsaveHackathon = async (req, res) => {
         });
 
     } catch (error) {
-        console.error("Unsave hackathon error:", error);
+        logger.error({ operation: "unsave_hackathon", errorType: error?.name || "Error" }, "Unsave hackathon failed");
 
         return res.status(500).json({
             message: "Server error"
@@ -164,7 +164,7 @@ const markRegistered = async (req, res) => {
         const user = req.user.id;
 
         if (!hackathon) {
-            console.log("Hackathon ID is required");
+            logger.warn({ operation: "mark_registered" }, "Hackathon ID is required");
 
             return res.status(400).json({
                 message: "Hackathon ID is required"
@@ -206,7 +206,7 @@ const markRegistered = async (req, res) => {
         });
 
     } catch (error) {
-        console.error("Mark registered error:", error);
+        logger.error({ operation: "mark_registered", errorType: error?.name || "Error" }, "Mark registered failed");
 
         return res.status(500).json({
             message: "Server error"
@@ -223,7 +223,7 @@ const getHackathonStatus = async (req, res) => {
         const { hackathon } = req.params;
 
         if (!hackathon) {
-            console.log("Hackathon ID is required");
+            logger.warn({ operation: "get_hackathon_status" }, "Hackathon ID is required");
 
             return res.status(400).json({
                 message: "Hackathon ID is required"
@@ -233,7 +233,7 @@ const getHackathonStatus = async (req, res) => {
         const hackathonData = await resolveVisibleHackathon(hackathon);
 
         if (!hackathonData) {
-            console.log("Hackathon not found");
+            logger.warn({ operation: "get_hackathon_status" }, "Hackathon not found");
 
             return res.status(404).json({
                 message: "Hackathon not found"
@@ -265,8 +265,15 @@ const getHackathonStatus = async (req, res) => {
 
         const status = labels[statusCode];
 
-        console.log(
-            `Hackathon status: ${hackathonData.title} - ${status}`
+        logger.info(
+            {
+                operation: "get_hackathon_status",
+                hackathonId: typeof hackathonData.hackathon_id === "string"
+                    ? hackathonData.hackathon_id
+                    : "unknown",
+                statusCode
+            },
+            "Hackathon status retrieved"
         );
 
         return res.status(200).json({
@@ -278,7 +285,7 @@ const getHackathonStatus = async (req, res) => {
         });
 
     } catch (error) {
-        console.error("Get hackathon status error:", error);
+        logger.error({ operation: "get_hackathon_status", errorType: error?.name || "Error" }, "Get hackathon status failed");
 
         return res.status(500).json({
             message: "Server error"
@@ -296,7 +303,7 @@ const addNotes = async (req, res) => {
         const user = req.user.id;
 
         if (!hackathon) {
-            console.log("Hackathon ID is required");
+            logger.warn({ operation: "add_notes" }, "Hackathon ID is required");
 
             return res.status(400).json({
                 message: "Hackathon ID is required"
@@ -304,7 +311,7 @@ const addNotes = async (req, res) => {
         }
 
         if (notes === undefined) {
-            console.log("Notes are required");
+            logger.warn({ operation: "add_notes" }, "Notes are required");
 
             return res.status(400).json({
                 message: "Notes are required"
@@ -358,7 +365,7 @@ const addNotes = async (req, res) => {
         });
 
     } catch (error) {
-        console.error("Add notes error:", error);
+        logger.error({ operation: "add_notes", errorType: error?.name || "Error" }, "Add notes failed");
 
         return res.status(500).json({
             message: "Server error"

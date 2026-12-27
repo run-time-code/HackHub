@@ -78,7 +78,7 @@ const preferencesSchema = z.object({
     hackathonIdeas: preferenceValuesSchema.max(5).optional(),
     preferredMode: z.enum(["online", "offline", "hybrid"]).optional(),
     recommendationSetupComplete: z.boolean().optional()
-}).passthrough();
+}).strict();
 
 const onboardingSchema = z.object({
     skills: z.array(

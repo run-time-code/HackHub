@@ -418,15 +418,15 @@ const uploadAvatar = async (req, res) => {
             });
         }
 
-        if (!validateImageMagicBytes(req.file)) {
-            return res.status(400).json({
-                message: "Uploaded file contents do not match a valid JPEG, PNG, or WebP image"
-            });
-        }
-
         if (!cloudinaryConfigured()) {
             return res.status(503).json({
                 message: "Avatar storage is not configured. Set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET."
+            });
+        }
+
+        if (!validateImageMagicBytes(req.file)) {
+            return res.status(400).json({
+                message: "Uploaded file contents do not match a valid JPEG, PNG, or WebP image"
             });
         }
 

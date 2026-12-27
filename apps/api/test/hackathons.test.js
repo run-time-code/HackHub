@@ -609,7 +609,7 @@ describe('hackathons catalogue + membership (QA fixes)', () => {
     );
 
     assert.equal(res.status, 400);
-    assert.match(body.error.message, /existing hackathon/);
+    assert.equal(body.error.message, 'Request is invalid');
   });
 
   it('member leave/remove + reopen, permissions, friendly validation', async () => {

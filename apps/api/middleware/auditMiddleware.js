@@ -104,6 +104,16 @@ const auditMiddleware = (req, res, next) => {
         const success =
             statusCode >= 200 && statusCode < 300;
 
+        // Admin mutations are recorded only after a successful mutation.
+        // Failed authorization or controller operations must not create a
+        // misleading "banned"/"changed" audit record.
+        if (
+            eventDefinition.event.startsWith("admin.") &&
+            !success
+        ) {
+            return;
+        }
+
         // OAuth callbacks leave the raw provider profile on req.user; use
         // the application user id stashed by the controller when present,
         // and ignore any value that is not a valid ObjectId (a failed
