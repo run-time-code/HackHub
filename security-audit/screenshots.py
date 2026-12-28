@@ -12,6 +12,8 @@ stays portable and does not leak absolute local paths (PRIV-01).
 """
 import json
 import os
+import subprocess
+import sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -97,3 +99,7 @@ with sync_playwright() as p:
     browser.close()
 
 (OUT / "index.json").write_text(json.dumps(shots, indent=2))
+subprocess.run(
+    [sys.executable, str(Path(__file__).parent / "scan_screenshot_metadata.py")],
+    check=True,
+)

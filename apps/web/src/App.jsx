@@ -1,5 +1,6 @@
 import { lazy, Suspense } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { parseOAuthOutcome } from "./lib/authNavigation";
 import ProtectedRoute from "./components/ProtectedRoute";
 import PublicLayout from "./components/layout/PublicLayout";
 import AppShell from "./components/layout/AppShell";
@@ -52,7 +53,7 @@ function LegacyAuthRedirect({ panel }) {
 // Everyone else sees the public landing page.
 function HomeRoute() {
   const location = useLocation();
-  const outcome = new URLSearchParams(location.search).get("oauth");
+  const outcome = parseOAuthOutcome(new URLSearchParams(location.search).get("oauth"));
   if (outcome) {
     return (
       <Navigate

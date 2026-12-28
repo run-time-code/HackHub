@@ -10,6 +10,28 @@ import { useAuth } from "../../context/auth-context";
 const ACCEPTED = ["image/jpeg", "image/png", "image/webp"];
 const MAX_BYTES = 2 * 1024 * 1024;
 
+async function hasAcceptedImageSignature(file) {
+  const header = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+
+  const isPng =
+    header.length >= 8
+    && header[0] === 0x89
+    && header[1] === 0x50
+    && header[2] === 0x4e
+    && header[3] === 0x47
+    && header[4] === 0x0d
+    && header[5] === 0x0a
+    && header[6] === 0x1a
+    && header[7] === 0x0a;
+  const isJpeg = header.length >= 3 && header[0] === 0xff && header[1] === 0xd8 && header[2] === 0xff;
+  const isWebp =
+    header.length >= 12
+    && String.fromCharCode(...header.slice(0, 4)) === "RIFF"
+    && String.fromCharCode(...header.slice(8, 12)) === "WEBP";
+
+  return isPng || isJpeg || isWebp;
+}
+
 export default function AvatarUploader({ name, avatarUrl, onUploaded, disabled }) {
   const inputRef = useRef(null);
   const [dragging, setDragging] = useState(false);
@@ -27,6 +49,10 @@ export default function AvatarUploader({ name, avatarUrl, onUploaded, disabled }
     }
     if (file.size > MAX_BYTES) {
       setError("Keep the image under 2 MB.");
+      return;
+    }
+    if (!(await hasAcceptedImageSignature(file))) {
+      setError("The selected file is not a valid JPG, PNG or WebP image.");
       return;
     }
 
